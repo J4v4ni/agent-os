@@ -12,10 +12,10 @@
 | Field | Value |
 | --- | --- |
 | Current phase | **Phase 0 — Foundations** |
-| Phase status | **In progress.** Audit and disk reclaim done; WSL memory and `dsh` install next |
-| Last finished step | S1.0b — disk reclaim step 1 (temp cleared, C: 16.2 → 23.59 GiB free) |
-| Next step | **S1.2 — write `.wslconfig` (memory=10GB, swap=8GB), restart WSL, verify `free -g`** |
-| Blocking on | owner go-ahead to continue Phase 0 (installing `dsh` inside Ubuntu) |
+| Phase status | **In progress.** Audit, disk, WSL memory and pinned `dsh` done. Providers and budget cap next |
+| Last finished step | S1.3 — `dsh` 0.2.2-rc.5 installed and pinned inside Ubuntu |
+| Next step | **S1.4 — provider config + spend cap in `config/`; gateway refuses over-cap calls** |
+| Blocking on | nothing. S1.4 needs provider API keys, which the owner must place in `~/agent-os-secrets/` (never in chat, never in the repo) |
 
 ---
 
@@ -33,6 +33,16 @@
    **temp + crash dumps only**. Ran `build/clean-temp.ps1` with a 24-hour age guard:
    C: free **16.72 → 23.59 GiB**. Owner kept Docker Desktop and kept the package caches.
 8. Logged ERR-BUILD-0003 (a full-C: scan exceeds the 295 s command cap).
+9. **S1.2 done:** wrote `%USERPROFILE%\.wslconfig` (memory=10GB, swap=8GB, processors=6).
+   Its first draft included `autoMemoryReclaim`, which this WSL build rejects as an unknown key;
+   that line was removed. After `wsl --shutdown`: **9 GiB RAM, 8 GiB swap, 6 CPUs**, systemd running,
+   GPU still visible.
+10. **S1.3 done:** `npm install -g @deepseek-ai/dsh@0.2.2-rc.5` in Ubuntu (673 packages, ~4 min,
+    exit 0). The binary landed in `~/.npm-global/bin`, which is **not** on PATH by default, so the
+    Windows npm shim kept winning and reported the older rc.1. Fixed via an idempotent PATH snippet
+    sourced from both `.profile` and the top of `.bashrc`. Verified in a login shell:
+    `/home/javanvibecodes/.npm-global/bin/dsh` → `0.2.2-rc.5`. Absolute path recorded in
+    `config/harness.json` so code never depends on PATH. See ERR-BUILD-0004.
 
 ---
 
@@ -61,9 +71,19 @@ Examples: dsh web | dsh rescue --from-default-profile web |
           dsh tui --resume <session> | dsh plugin --profile tui add <package>
 ```
 
-`$DSH_HOME` is unset. Profiles are a stack of plugin-bundle patch layers. **Still unverified:**
-whether `headless` streams events, can pause for approval and resume with `--resume`.
-That is exactly what the Phase 0 spike must prove.
+`$DSH_HOME` is unset, so it defaults under `~/.dsh`; installing created `~/.dsh/profiles`.
+Profiles are a stack of plugin-bundle patch layers. `--profile <name>` is **required** — omitting it
+prints `error: --profile <name> is required`.
+
+`dsh --profile headless --dump-default-config` shows `headless` is a shipped profile built as
+`@deepseek-ai/dsh-base` patched by `@deepseek-ai/dsh-headless`, mounting among others:
+`dsh-llm`, `deepseek-llm-api-extensions`, `dsh-session`, `dsh-session-log-deepseek`,
+`dsh-api-gateway` (id `typert-gateway`), `dsh-api-remote-access`, `dsh-session-title`.
+**That gateway may let the orchestrator drive `dsh` over an API instead of scraping CLI output —
+investigate it during the spike before writing an output parser.**
+
+**Still unverified:** whether `headless` streams events, can pause for approval and resume with
+`--resume`. That is exactly what the Phase 0 spike must prove.
 
 ---
 
@@ -75,8 +95,8 @@ Each step is small and reviewable on its own. Do not start a step before the pre
 | --- | --- | --- | --- |
 | 0.1 | Machine audit + notebook | `docs/machine-audit.md` matches `build/audit-machine.ps1` output | **done** |
 | 0.2a | Reclaim disk (approved subset: temp + crash dumps) | C: free ≥ 20 GiB — **now 23.59 GiB** | **done** |
-| 0.2b | Set `.wslconfig` memory=10GB, swap=8GB, processors=6; `wsl --shutdown` | `free -g` shows 9-10 GB total; `systemctl is-system-running` = running | todo |
-| 0.3 | Install pinned `dsh` **inside** Ubuntu, record version in `config/harness.json` | `dsh --version` from a Linux path, `command -v dsh` not under `/mnt/c` | todo |
+| 0.2b | Set `.wslconfig` memory=10GB, swap=8GB, processors=6; `wsl --shutdown` | `free -g` shows 9-10 GB total; `systemctl is-system-running` = running | **done** — 9 GiB / 8 GiB swap / 6 CPUs, systemd `running`, GPU still visible |
+| 0.3 | Install pinned `dsh` **inside** Ubuntu, record version in `config/harness.json` | `dsh --version` from a Linux path, `command -v dsh` not under `/mnt/c` | **done** — 0.2.2-rc.5 at `/home/javanvibecodes/.npm-global/bin/dsh` |
 | 0.2c | Deferred reclaim if space gets tight again: package caches 6.06 GiB, Docker Desktop 6.67 GiB, DISM 1-4 GiB | owner declined for now — re-offer only when C: free drops under 15 GiB | deferred |
 | 0.4 | Provider config + budget cap in `config/` (no secrets in repo) | Gateway refuses a call over cap; a test call logs provider/model/tokens/cost | todo |
 | 0.5 | Secrets file outside repo, owner-readable only; backup script | `~/agent-os-secrets/env` is 600; backup runs and restore is tested once | todo |

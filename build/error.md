@@ -7,7 +7,8 @@
 ## Index
 
 <!-- One line per entry. Loaded at project start. -->
-- ERR-BUILD-0001 | workaround | bash, wsl, windows | variables empty in `wsl.exe bash -lc` probes | Inline full paths in WSL probes; no shell variables across the Windows→WSL boundary | seen 3
+- ERR-BUILD-0001 | workaround | bash, wsl, windows | variables empty in `wsl.exe bash -lc` probes | Inline full paths in WSL probes; no shell variables across the Windows→WSL boundary | seen 5
+- ERR-BUILD-0004 | fixed | npm, wsl, windows, path | `dsh` installed in Linux still resolved to the Windows rc.1 shim | Absolute path in config; PATH snippet with a duplicate guard | seen 2
 - ERR-BUILD-0002 | workaround | wsl, disk, windows | WSL VHD grows on C: with only 16 GiB free | Reclaim space before installing models or toolchains; VHD size is not the free space | seen 1
 - ERR-BUILD-0003 | workaround | powershell, windows, tooling | command timed out after 295 s on a recursive C: scan | Make deep scans opt-in (`-Deep`); never scan all of C: in a blocking call | seen 2
 
@@ -24,7 +25,20 @@
 - Verification: `dsh --version` and `dsh --help` run with no variables and produce correct output.
 - Prevention: WSL probes are either a script file inside the distro, or one command with no variables.
 - Applies when: invoking `wsl.exe` from Git Bash/PowerShell with a multi-statement `-lc` string. Not when running scripts already inside Linux.
-- History: seen 3 times, 2026-11-30, task S1.0
+- History: seen 5 times, 2026-11-30, tasks S1.0, S1.3
+
+### ERR-BUILD-0004 · A Linux install is shadowed by the same-named Windows binary
+- Signature: `command -v dsh` → `/mnt/c/Users/Administrator/AppData/Roaming/npm/dsh` and `dsh --version` → `0.2.2-rc.1` immediately after a successful Linux-side `npm install -g` of 0.2.2-rc.5
+- Status: fixed
+- Context: WSL2 Ubuntu, npm prefix `/home/javanvibecodes/.npm-global` (user-level, no sudo), Windows PATH interop appending `/mnt/c/.../AppData/Roaming/npm`
+- Symptom: The install reported `added 673 packages` and exit 0, yet `dsh --version` still printed the old Windows version. Easy to misread as "the install silently failed".
+- Root cause: the user-level npm global bin directory is not on PATH in a fresh WSL shell, so the Windows npm shim — which *is* on PATH through interop — wins. Two different `dsh` binaries with the same name, one of them reachable only by accident.
+- Failed attempts: appending `export PATH=...` to `~/.profile` and `~/.bashrc` produced a *frozen PATH snapshot* because the `$HOME`/`$PATH` text was expanded while writing the file, and the verification shell had already read the old `.profile`. Re-running the check in the same shell reported the stale state twice.
+- Fix: write the guard-free line as a file using printf octal escapes so no layer expands it — `printf 'if [ -d "\044HOME/.npm-global/bin" ]; ...'` — then source that snippet from the top of `~/.bashrc` and the end of `~/.profile`, and record the absolute binary path in `config/harness.json` so code never consults PATH at all.
+- Verification: fresh login shell → `command -v dsh` = `/home/javanvibecodes/.npm-global/bin/dsh`, `dsh --version` = `0.2.2-rc.5`; `dsh --profile headless --dump-default-config` prints a composed plugin tree.
+- Prevention: after installing a CLI inside WSL, print `command -v`, the version and the resolved absolute path in a **new** shell. If a Windows copy of the same tool exists, assume the Windows one wins and pin the absolute path in config.
+- Applies when: any tool installed both on Windows and inside WSL (node, npm, dsh, python, git, gh).
+- History: seen 2 times, 2026-11-30, task S1.3
 
 ### ERR-BUILD-0002 · WSL virtual disk lives on a nearly full C: drive
 - Signature: `C: 376.7 GiB total, 16.2 GiB free` with the WSL VHDX (ext4.vhdx) stored on C:

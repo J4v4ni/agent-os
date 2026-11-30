@@ -1,0 +1,40 @@
+{
+  "_comment": "Pinned harness identity. Code reads this file; never hardcode the version or path. Verified 2026-11-30 by running the commands in verified.",
+  "package": "@deepseek-ai/dsh",
+  "version": "0.2.2-rc.5",
+  "binary": "/home/javanvibecodes/.npm-global/bin/dsh",
+  "binaryResolvedVia": "absolute path. Do NOT rely on PATH: a Windows npm shim for the same name exists at /mnt/c/Users/Administrator/AppData/Roaming/npm/dsh (version 0.2.2-rc.1) and wins in non-login shells.",
+  "nodeEngine": ">=24.9.0",
+  "nodeInstalled": "v24.14.0",
+  "license": "MIT",
+  "repository": "https://github.com/deepseek-ai/deepseek-harness",
+  "profile": "headless",
+  "profileHome": "$DSH_HOME/profiles",
+  "launcherContract": {
+    "usage": "dsh [--profile] <name> [options] [app-args...]",
+    "plugin": "dsh plugin --profile <name> <pnpm-args...>",
+    "flags": {
+      "--profile <name>": "profile under $DSH_HOME/profiles to boot",
+      "--from-default-profile <name>": "recreate a profile from the shipped template",
+      "--patch <path>": "extra patch-list overlay, repeatable",
+      "--dump-config": "print composed profile tree and exit",
+      "--dump-config-schema": "print JSON schema for profile entries and patches",
+      "--dump-default-config": "print profile tree without user layer or patches"
+    },
+    "notes": [
+      "Profiles are an ordered stack of plugin-bundle patch layers under your own overrides.",
+      "headless mode answers one task and exits; --resume <session> continues a session.",
+      "Installation pulled 673 packages over 4 minutes; it is a large plugin bundle, not a thin CLI."
+    ]
+  },
+  "verified": {
+    "date": "2026-11-30",
+    "version": "0.2.2-rc.5",
+    "resolvesFrom": "login shell: /home/javanvibecodes/.npm-global/bin/dsh"
+  },
+  "unverified": [
+    "Whether headless streams events incrementally.",
+    "Whether headless can pause for an approval and resume from --resume.",
+    "These are the Phase 0 spike (step 0.7). Do not assume either."
+  ]
+}

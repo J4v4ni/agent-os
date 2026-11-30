@@ -58,6 +58,22 @@ it is the reason for the "idle services under 1.5 GB" rule.
 Windows install: wrong filesystem semantics, wrong path handling, and it will not be the pinned
 version the orchestrator depends on. A Linux-native pinned install is required (S1.3).
 
+## After the Phase 0 changes (verified 2026-11-30)
+
+| Item | Before | After |
+| --- | --- | --- |
+| C: free | 16.2 GiB | **23.59 GiB** (temp + crash dumps cleared, 24 h age guard) |
+| WSL RAM | 7 GiB | **9 GiB** (`memory=10GB`, `swap=8GB`, `processors=6` in `%USERPROFILE%\.wslconfig`) |
+| WSL CPUs | 12 | 6 |
+| systemd | `starting` | `running` |
+| `dsh` | Windows 0.2.2-rc.1 via `/mnt/c` | **Linux 0.2.2-rc.5** at `~/.npm-global/bin/dsh` |
+| Ubuntu root used | 12 GiB | ~14 GiB |
+
+`autoMemoryReclaim` in `.wslconfig` is rejected as an unknown key by WSL 3.0.5 — do not add it.
+
+**`processors=6` is deliberate**: 12 logical cores exist, but leaving 6 to Windows keeps the
+machine responsive while a coding agent runs.
+
 ## What the audit did not check
 
 - Network egress, Tailscale presence, whether Tailscale is installed at all.
