@@ -44,6 +44,19 @@ fall back to headless runs with our own checkpoints, documented in `docs/`.
 
 ---
 
+## D-005 · Owner answers, session 1
+**2026-11-30 · decided by the owner**
+
+| Question | Answer | Consequence |
+| --- | --- | --- |
+| DeepSeek data terms | **Yes, all code including client work** | `code` and `research` data classes may route to DeepSeek. `personal` and `secret` still may not. Client-code handling becomes a per-project switch if that ever changes. |
+| Commercial use | **Not sure yet** | Build for personal use. Tailscale is fine for now, but every dependency whose licence changes for commercial use is flagged in `docs/licences.md` as we add it. Tailscale must move to a paid plan before any commercial use. |
+| Notes location | **Markdown in the repo** | Notes are `.md` files under `projects/<name>/` and `departments/*/knowledge/`. Obsidian-compatible, indexed by the knowledge base. No Notion. |
+| First test repos | **Decide later; start with a throwaway** | Phase 2 uses a disposable repo so real code is never at risk while gates are being tuned. |
+| Disk space | **Scan, then propose deletions for approval** | `build/scan-disk.ps1` reports; nothing is deleted without an explicit yes per item. |
+
+---
+
 ## D-004 · Pin the harness version in config, never in code
 **2026-11-30 · decided**
 

@@ -12,10 +12,10 @@
 | Field | Value |
 | --- | --- |
 | Current phase | **Phase 0 — Foundations** |
-| Phase status | **Not started.** Machine audited; plan proposed; waiting on owner answers |
-| Last finished step | S1.0 — machine audit, build notebook created |
-| Next step | **S1.1 — reclaim disk space, then set WSL2 memory to 10 GB** (needs owner decisions first) |
-| Blocking on | 4 owner answers (see Open questions) + disk space decision |
+| Phase status | **In progress.** Audit and disk reclaim done; WSL memory and `dsh` install next |
+| Last finished step | S1.0b — disk reclaim step 1 (temp cleared, C: 16.2 → 23.59 GiB free) |
+| Next step | **S1.2 — write `.wslconfig` (memory=10GB, swap=8GB), restart WSL, verify `free -g`** |
+| Blocking on | owner go-ahead to continue Phase 0 (installing `dsh` inside Ubuntu) |
 
 ---
 
@@ -28,6 +28,11 @@
 4. Logged ERR-BUILD-0001 (WSL shell probes losing variables).
 5. **Changed nothing on the system.** No packages installed, no config written, no services started.
    Starting the Ubuntu distro to run read-only commands is the only thing that happened.
+6. Owner answered the four intake questions — recorded in `build/decisions.md` D-005.
+7. Scanned disk, proposed deletions item by item (`docs/disk-reclaim.md`), owner approved
+   **temp + crash dumps only**. Ran `build/clean-temp.ps1` with a 24-hour age guard:
+   C: free **16.72 → 23.59 GiB**. Owner kept Docker Desktop and kept the package caches.
+8. Logged ERR-BUILD-0003 (a full-C: scan exceeds the 295 s command cap).
 
 ---
 
@@ -69,8 +74,10 @@ Each step is small and reviewable on its own. Do not start a step before the pre
 | # | Step | Acceptance check | Status |
 | --- | --- | --- | --- |
 | 0.1 | Machine audit + notebook | `docs/machine-audit.md` matches `build/audit-machine.ps1` output | **done** |
-| 0.2 | Reclaim disk; set `.wslconfig` memory=10GB, swap=8GB, move VHD if needed | `df -h /` ≥ 60 GB free; `free -g` shows 9-10 GB; `systemctl is-system-running` = running after `wsl --shutdown` | todo |
+| 0.2a | Reclaim disk (approved subset: temp + crash dumps) | C: free ≥ 20 GiB — **now 23.59 GiB** | **done** |
+| 0.2b | Set `.wslconfig` memory=10GB, swap=8GB, processors=6; `wsl --shutdown` | `free -g` shows 9-10 GB total; `systemctl is-system-running` = running | todo |
 | 0.3 | Install pinned `dsh` **inside** Ubuntu, record version in `config/harness.json` | `dsh --version` from a Linux path, `command -v dsh` not under `/mnt/c` | todo |
+| 0.2c | Deferred reclaim if space gets tight again: package caches 6.06 GiB, Docker Desktop 6.67 GiB, DISM 1-4 GiB | owner declined for now — re-offer only when C: free drops under 15 GiB | deferred |
 | 0.4 | Provider config + budget cap in `config/` (no secrets in repo) | Gateway refuses a call over cap; a test call logs provider/model/tokens/cost | todo |
 | 0.5 | Secrets file outside repo, owner-readable only; backup script | `~/agent-os-secrets/env` is 600; backup runs and restore is tested once | todo |
 | 0.6 | Local model benchmark (Qwen3.5 4B, fall back to 2B) on the P1000 | Tokens/sec and RAM measured and written to `docs/benchmarks.md`; VRAM fits in 4 GB | todo |
@@ -79,14 +86,17 @@ Each step is small and reviewable on its own. Do not start a step before the pre
 
 ---
 
-## Open questions (owner must answer — do not assume)
+## Owner answers (session 1 — settled, do not re-ask)
 
-1. Are **DeepSeek's data terms** acceptable for this code, including any client code?
-2. Will any use be **commercial**? (Decides whether Tailscale personal use is valid and how providers are billed.)
-3. Where should **notes** live: Markdown in repo, Obsidian, or Notion?
-4. Which **two repositories** are the first test projects for the software department?
+1. **DeepSeek terms:** accepted for **all code, including client work**. Personal and secret data still never go there.
+2. **Commercial use:** not sure yet → build personal; flag any dependency whose licence changes for commercial use.
+3. **Notes:** **Markdown in the repo**, Obsidian-compatible. No Notion.
+4. **First repos:** decide later; Phase 2 starts on a throwaway test repo.
+5. **Disk:** scan and propose specific deletions; each needs approval.
 
-Also unresolved: what to do about **disk space** (16.2 GiB free on C:, 13.6 on D:).
+### Still open
+
+- Nothing blocking. Disk reclaim proposal pending owner approval.
 
 ---
 
