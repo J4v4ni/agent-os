@@ -1,0 +1,5 @@
+# Shell scripts and text assets must stay LF across the Windows->Linux move.
+*.sh text eol=lf
+*.md text eol=lf
+*.ts text eol=lf
+*.json text eol=lf

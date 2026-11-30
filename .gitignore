@@ -1,0 +1,27 @@
+# Never commit secrets or runtime state.
+.env
+.env.*
+*.env
+secrets/
+*.key
+*.pem
+
+# SQLite and derived data
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+data/
+backups/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Harness runtime
+.dsh/
+
+# Build-time scratch
+*.log
+tmp/
