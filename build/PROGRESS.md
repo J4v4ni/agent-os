@@ -37,7 +37,16 @@
    Its first draft included `autoMemoryReclaim`, which this WSL build rejects as an unknown key;
    that line was removed. After `wsl --shutdown`: **9 GiB RAM, 8 GiB swap, 6 CPUs**, systemd running,
    GPU still visible.
-10. **S1.3 done:** `npm install -g @deepseek-ai/dsh@0.2.2-rc.5` in Ubuntu (673 packages, ~4 min,
+10. **S1.5 — context tooling.** Owner asked for "RTX", then corrected it to **rtk
+    (github.com/rtk-ai/rtk)**: a Rust CLI that compresses command output. Installed the **oss
+    edition only** (Apache-2.0; default bundles a BUSL-1.1 engine that is Claude-Code-specific) at
+    v1.3.0, checksum verified, `~/.local/bin/rtk`. Measured on this repo: `git log` 2539 → 1332
+    bytes. `dsh` is not among rtk's 18 supported agents, so there is no hook: a hand-written skill at
+    `skills/rtk/SKILL.md` tells agents when to use it, and Phase 1 must wrap the sandbox shell
+    instead. Also installed **graphify** (PyPI `graphifyy`, CLI 0.9.124) and **UI UX Pro Max**
+    (`ui-ux-pro-max-cli` + 6 sibling skills); all mirrored into `~/.dsh/skills` by
+    `scripts/link-skills.sh` because `agentsHome` is an optional config key, not a guaranteed default.
+11. **S1.3 done:** `npm install -g @deepseek-ai/dsh@0.2.2-rc.5` in Ubuntu (673 packages, ~4 min,
     exit 0). The binary landed in `~/.npm-global/bin`, which is **not** on PATH by default, so the
     Windows npm shim kept winning and reported the older rc.1. Fixed via an idempotent PATH snippet
     sourced from both `.profile` and the top of `.bashrc`. Verified in a login shell:
@@ -96,11 +105,12 @@ Each step is small and reviewable on its own. Do not start a step before the pre
 | 0.1 | Machine audit + notebook | `docs/machine-audit.md` matches `build/audit-machine.ps1` output | **done** |
 | 0.2a | Reclaim disk (approved subset: temp + crash dumps) | C: free ≥ 20 GiB — **now 23.59 GiB** | **done** |
 | 0.2b | Set `.wslconfig` memory=10GB, swap=8GB, processors=6; `wsl --shutdown` | `free -g` shows 9-10 GB total; `systemctl is-system-running` = running | **done** — 9 GiB / 8 GiB swap / 6 CPUs, systemd `running`, GPU still visible |
-| 0.3 | Install pinned `dsh` **inside** Ubuntu, record version in `config/harness.json` | `dsh --version` from a Linux path, `command -v dsh` not under `/mnt/c` | **done** — 0.2.2-rc.5 at `/home/javanvibecodes/.npm-global/bin/dsh` |
 | 0.2c | Deferred reclaim if space gets tight again: package caches 6.06 GiB, Docker Desktop 6.67 GiB, DISM 1-4 GiB | owner declined for now — re-offer only when C: free drops under 15 GiB | deferred |
+| 0.3 | Install pinned `dsh` **inside** Ubuntu, record version in `config/harness.json` | `dsh --version` from a Linux path, `command -v dsh` not under `/mnt/c` | **done** — 0.2.2-rc.5 at `/home/javanvibecodes/.npm-global/bin/dsh` |
 | 0.3b | Skills in the always-loaded layer: `graphify`, `ui-ux-pro-max` (+ its 6 siblings) at `~/.agents/skills` | `graphify` installed and proven with extract → update → query on a scratch repo; both SKILL.md files have kebab-case names and descriptions | **done** |
-| 0.3c | **RTX skill** (owner asked for a context-cleanup skill of this name) | skill identified from an owner-supplied source and installed | **blocked — no such skill found; owner must name the source** |
+| 0.3c | **rtk** (owner first called it "RTX") — output compressor | `rtk --version` = 1.3.0; `rtk gain` reports; measured 2539 → 1332 bytes on `git log` | **done** |
 | 0.3d | Wire `graphify update` into the compaction boundary | orchestrator calls `scripts/pre-compact.sh` before it compacts a session | todo (needs Phase 1 orchestrator; `dsh` has no pre-compaction shell hook) |
+| 0.3e | Route the orchestrator's sandbox shell through `rtk` in code | no agent has to remember to type `rtk` | todo (Phase 1; today it is prompt-level via the `rtk` skill) |
 | 0.4 | Provider config + budget cap in `config/` (no secrets in repo) | Gateway refuses a call over cap; a test call logs provider/model/tokens/cost | todo |
 | 0.5 | Secrets file outside repo, owner-readable only; backup script | `~/agent-os-secrets/env` is 600; backup runs and restore is tested once | todo |
 | 0.6 | Local model benchmark (Qwen3.5 4B, fall back to 2B) on the P1000 | Tokens/sec and RAM measured and written to `docs/benchmarks.md`; VRAM fits in 4 GB | todo |

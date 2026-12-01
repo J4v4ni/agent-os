@@ -92,6 +92,45 @@ deliberate action, never a surprise during compaction.
 
 ---
 
+## D-008 · rtk, and only the Apache-2.0 edition of it
+**2026-11-30 · decided**
+
+`rtk` (github.com/rtk-ai/rtk, Rust, v1.3.0) compresses command output before an agent reads it.
+It ships as two editions whose binaries have the same name and cannot coexist:
+
+| Edition | Licence | Adds |
+| --- | --- | --- |
+| `rtk` | Apache-2.0 **+ BUSL-1.1** | command filters **and** the pipeline engine |
+| `rtk-oss` | Apache-2.0 only | command filters only |
+
+**Decision: install `rtk-oss`.** The owner's commercial status is still undecided (D-005), and the
+BUSL engine's value is the Claude-Code-specific pipeline feature — unusable from `dsh`, which is not
+one of rtk's 18 supported agents. So the mixed-licence build would add a licence question for zero
+capability. Reversible in one command if pipelines are ever wanted.
+
+The installer's sha256 check was allowed to run; the script was downloaded and read first
+(no sudo, no shell-rc edits, installs to `~/.local/bin`).
+
+---
+
+## D-009 · rtk is wired at prompt level for now, and that is a known gap
+**2026-11-30 · decided**
+
+`rtk init` supports 18 agents by hook, plugin or rules file. `dsh` is not one, so nothing is
+compressed automatically. `skills/rtk/SKILL.md` (installed to the user skill layer) tells agents
+when to reach for it, including when **not** to: small output, files about to be edited, and the
+failing command being debugged.
+
+**This is prompt-level, not enforcement** — the same weakness D-002 of the build rules warns
+about. The real fix is for the orchestrator's sandbox shell to route through `rtk` in code, so no
+agent has to remember. Tracked as step 0.3e.
+
+Measured on this repo: `git log` 2539 bytes raw, 1332 through rtk (47% smaller). `rtk gain` reports
+35.1% for the same run because it estimates tokens as bytes/4 and counts differently — quote the
+byte measurement, not the dashboard, when precision matters.
+
+---
+
 ## D-004 · Pin the harness version in config, never in code
 **2026-11-30 · decided**
 
