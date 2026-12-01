@@ -7,7 +7,7 @@
 ## Index
 
 <!-- One line per entry. Loaded at project start. -->
-- ERR-BUILD-0001 | workaround | bash, wsl, windows | variables empty in `wsl.exe bash -lc` probes | Inline full paths in WSL probes; no shell variables across the Windows→WSL boundary | seen 5
+- ERR-BUILD-0001 | workaround | bash, wsl, windows | variables empty in `wsl.exe bash -lc` probes | Inline full paths in WSL probes; run any loop from a script file, never a quoted one-liner | seen 7
 - ERR-BUILD-0004 | fixed | npm, wsl, windows, path | `dsh` installed in Linux still resolved to the Windows rc.1 shim | Absolute path in config; PATH snippet with a duplicate guard | seen 2
 - ERR-BUILD-0002 | workaround | wsl, disk, windows | WSL VHD grows on C: with only 16 GiB free | Reclaim space before installing models or toolchains; VHD size is not the free space | seen 1
 - ERR-BUILD-0003 | workaround | powershell, windows, tooling | command timed out after 295 s on a recursive C: scan | Make deep scans opt-in (`-Deep`); never scan all of C: in a blocking call | seen 2
@@ -23,9 +23,10 @@
 - Failed attempts: re-running the same probe (intermittent), and using different variable names (`D=`, `N=`, `P=`) — the only name that worked happened to be the one whose path had no `Users/<name>` segment that day.
 - Fix: stop using shell variables in cross-boundary probes. Write the probe as a file and run it, or inline every full path literally. Verified by re-running the npm-global probe with literal paths, which listed `dsh`, `dsh.cmd`, `agent-browser` correctly.
 - Verification: `dsh --version` and `dsh --help` run with no variables and produce correct output.
-- Prevention: WSL probes are either a script file inside the distro, or one command with no variables.
+- Also seen as: `for d in <dir>/*/; do ... "$d" ...; done` printing empty iterations, and `for s in a b c; do ln -sfn <dir>/$s ...; done` creating **one** bogus symlink named after the target instead of eight correct ones — the loop variable was empty, so the command silently did the wrong thing rather than failing.
+- Prevention: WSL probes are either a script file inside the distro, or one command with no variables. **Any `for` loop goes in a script file** (`scripts/link-skills.sh` exists for exactly this reason). When a batch command must be a one-liner, verify the artifact count afterwards, not just the exit code.
 - Applies when: invoking `wsl.exe` from Git Bash/PowerShell with a multi-statement `-lc` string. Not when running scripts already inside Linux.
-- History: seen 5 times, 2026-11-30, tasks S1.0, S1.3
+- History: seen 7 times, 2026-11-30, tasks S1.0, S1.3, S1.4
 
 ### ERR-BUILD-0004 · A Linux install is shadowed by the same-named Windows binary
 - Signature: `command -v dsh` → `/mnt/c/Users/Administrator/AppData/Roaming/npm/dsh` and `dsh --version` → `0.2.2-rc.1` immediately after a successful Linux-side `npm install -g` of 0.2.2-rc.5

@@ -14,7 +14,7 @@
 | Current phase | **Phase 0 — Foundations** |
 | Phase status | **In progress.** Audit, disk, WSL memory and pinned `dsh` done. Providers and budget cap next |
 | Last finished step | S1.3 — `dsh` 0.2.2-rc.5 installed and pinned inside Ubuntu |
-| Next step | **S1.4 — provider config + spend cap in `config/`; gateway refuses over-cap calls** |
+| Next step | **S1.4 — provider config + spend cap in `config/`; gateway refuses over-cap calls** (needs owner API keys in `~/agent-os-secrets/env`) |
 | Blocking on | nothing. S1.4 needs provider API keys, which the owner must place in `~/agent-os-secrets/` (never in chat, never in the repo) |
 
 ---
@@ -98,6 +98,9 @@ Each step is small and reviewable on its own. Do not start a step before the pre
 | 0.2b | Set `.wslconfig` memory=10GB, swap=8GB, processors=6; `wsl --shutdown` | `free -g` shows 9-10 GB total; `systemctl is-system-running` = running | **done** — 9 GiB / 8 GiB swap / 6 CPUs, systemd `running`, GPU still visible |
 | 0.3 | Install pinned `dsh` **inside** Ubuntu, record version in `config/harness.json` | `dsh --version` from a Linux path, `command -v dsh` not under `/mnt/c` | **done** — 0.2.2-rc.5 at `/home/javanvibecodes/.npm-global/bin/dsh` |
 | 0.2c | Deferred reclaim if space gets tight again: package caches 6.06 GiB, Docker Desktop 6.67 GiB, DISM 1-4 GiB | owner declined for now — re-offer only when C: free drops under 15 GiB | deferred |
+| 0.3b | Skills in the always-loaded layer: `graphify`, `ui-ux-pro-max` (+ its 6 siblings) at `~/.agents/skills` | `graphify` installed and proven with extract → update → query on a scratch repo; both SKILL.md files have kebab-case names and descriptions | **done** |
+| 0.3c | **RTX skill** (owner asked for a context-cleanup skill of this name) | skill identified from an owner-supplied source and installed | **blocked — no such skill found; owner must name the source** |
+| 0.3d | Wire `graphify update` into the compaction boundary | orchestrator calls `scripts/pre-compact.sh` before it compacts a session | todo (needs Phase 1 orchestrator; `dsh` has no pre-compaction shell hook) |
 | 0.4 | Provider config + budget cap in `config/` (no secrets in repo) | Gateway refuses a call over cap; a test call logs provider/model/tokens/cost | todo |
 | 0.5 | Secrets file outside repo, owner-readable only; backup script | `~/agent-os-secrets/env` is 600; backup runs and restore is tested once | todo |
 | 0.6 | Local model benchmark (Qwen3.5 4B, fall back to 2B) on the P1000 | Tokens/sec and RAM measured and written to `docs/benchmarks.md`; VRAM fits in 4 GB | todo |

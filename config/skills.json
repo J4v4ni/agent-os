@@ -1,0 +1,57 @@
+{
+  "_comment": "Skills available to every dsh profile. dsh discovers skills from, in rank order: <project>/.dsh/skills (100), <project>/.agents/skills (200), Config.customSkillDirs (300), <dshHome>/skills (400), <agentsHome>/skills (500), bundledSkillDir (600). User scope = always loaded, all profiles. Only name+description enter the session catalog; the body loads on invocation.",
+  "userScopeRoots": {
+    "primary": "~/.agents/skills",
+    "note": "graphify and uipro both target the Agent Skills standard at ~/.agents/skills. dsh reads it at rank 500. Verified 2026-11-30."
+  },
+  "installed": [
+    {
+      "name": "graphify",
+      "purpose": "Code structure queries for the software department, replacing embedding search for code.",
+      "source": "PyPI graphifyy (double y), CLI command `graphify`",
+      "cliVersionAtInstall": "0.9.124",
+      "installCommand": "uv tool install graphifyy && graphify install --platform agents",
+      "root": "~/.agents/skills/graphify",
+      "runtime": "Python 3.12, local; code extraction is deterministic and needs no API key",
+      "commands": {
+        "build": "graphify extract . --code-only",
+        "report": "graphify cluster-only . --no-label",
+        "update": "graphify update <path>",
+        "watch": "graphify watch <path>",
+        "query": "graphify query \"<question>\" --budget <tokens>",
+        "path": "graphify path \"<symbol>\" \"<symbol>\"",
+        "explain": "graphify explain \"<symbol>\""
+      },
+      "policy": {
+        "buildGraph": "deliberate action, owner or manager initiated",
+        "updateGraph": "before every compaction boundary, via scripts/pre-compact.sh",
+        "never": "let a subagent rebuild a graph for a repo that already has one"
+      }
+    },
+    {
+      "name": "ui-ux-pro-max",
+      "purpose": "Design intelligence for UI work: styles, palettes, font pairings, UX rules, stack guidance.",
+      "source": "npm ui-ux-pro-max-cli by nextlevelbuilder, MIT",
+      "installCommand": "npm install -g ui-ux-pro-max-cli && uipro init -a universal -g",
+      "root": "~/.agents/skills/ui-ux-pro-max",
+      "runtime": "Python 3 standard library only, no network calls",
+      "trigger": "when a task changes how something looks, feels, moves or is interacted with; not for backend, API or database design",
+      "entryPoint": "scripts/search.py --design-system (full design system) or --domain/--stack (focused query)"
+    }
+  ],
+  "installedWithUipro": {
+    "_comment": "uipro init -a universal installs a family, not one skill. All landed in ~/.agents/skills. ui-ux-pro-max references design-system 21 times and brand 3 times, so those two are needed. The rest were kept because catalog cost is only a one-line description each, and trimming could break the tool's own routing. Owner may ask to disable any of them.",
+    "skills": [
+      "banner-design",
+      "brand",
+      "design",
+      "design-system",
+      "slides",
+      "ui-styling",
+      "ui-ux-pro-max"
+    ]
+  },
+  "pending": {
+    "RTX": "Owner asked for an 'RTX skill to always cleanup context'. No such skill found in two web searches on 2026-11-30. Not installed. Needs a source URL from the owner."
+  }
+}

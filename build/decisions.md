@@ -57,6 +57,41 @@ fall back to headless runs with our own checkpoints, documented in `docs/`.
 
 ---
 
+## D-006 · Skills go in the user scope, not into a profile bundle
+**2026-11-30 · decided**
+
+`dsh` discovers skills from six roots in rank order: `<project>/.dsh/skills` (100),
+`<project>/.agents/skills` (200), `Config.customSkillDirs` (300), `<dshHome>/skills` (400),
+`<agentsHome>/skills` (500), `bundledSkillDir` (600).
+
+**Decision:** install skills at `~/.agents/skills`, the Agent Skills standard location that both
+upstream installers target and `dsh` reads at rank 500. User scope means every profile — `headless`
+and `web` alike — sees them without a profile edit, which is what "base layer" means for skills.
+Do not patch `@deepseek-ai/dsh-base` itself: it is an npm bundle, and edits there vanish on upgrade.
+
+Only `name` + `description` enter the session catalog; the body loads on invocation. So a skill
+costs a line in every session, not its whole file.
+
+---
+
+## D-007 · The pre-compaction graph refresh belongs to the orchestrator
+**2026-11-30 · decided**
+
+Owner requirement: the code graph must be current when a session compacts, because compaction is
+exactly when the code leaves context.
+
+**Finding:** `dsh` compaction is a capability seam (service `ctx.compaction`, backend
+`compaction-basic`, human consumer `dsh-command-compact`) emitting `compaction/start`,
+`compaction/summary`, `compaction/end`. There is **no documented pre-compaction shell hook**, so this
+cannot be wired as a harness hook today.
+
+**Decision:** `scripts/pre-compact.sh` is the single implementation. The orchestrator calls it as
+part of its own compaction step (Phase 1), so the refresh is code, not a sentence in a prompt. It
+refreshes only repos that already have `graphify-out/graph.json` — building a first graph stays a
+deliberate action, never a surprise during compaction.
+
+---
+
 ## D-004 · Pin the harness version in config, never in code
 **2026-11-30 · decided**
 
