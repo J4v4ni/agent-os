@@ -1,0 +1,36 @@
+{
+  "_note": "What a provider gives before you pay. The model catalogs publish prices, not free tiers, so the Models page reads this file. kind: free = free tier with limits, credits = you buy credits, plan = zero price only inside a paid plan, none = paid only.",
+  "updated": "2026-12-14",
+  "providers": {
+    "openrouter": {
+      "kind": "credits",
+      "label": "Paid credits. Models ending in :free cost nothing.",
+      "source": "https://openrouter.ai/docs/api-reference/overview"
+    },
+    "google": {
+      "kind": "free",
+      "label": "Google AI Studio free tier, with rate limits.",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing"
+    },
+    "groq": {
+      "kind": "free",
+      "label": "Free tier, with rate limits.",
+      "source": "https://console.groq.com/docs/rate-limits"
+    },
+    "deepseek": {
+      "kind": "credits",
+      "label": "Prepaid credits.",
+      "source": "https://platform.deepseek.com"
+    },
+    "opencode": {
+      "kind": "plan",
+      "label": "Zero price only inside the OpenCode plan.",
+      "source": "https://opencode.ai"
+    },
+    "opencode-go": {
+      "kind": "plan",
+      "label": "Zero price only inside the OpenCode plan.",
+      "source": "https://opencode.ai"
+    }
+  }
+}

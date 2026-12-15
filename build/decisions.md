@@ -137,3 +137,160 @@ byte measurement, not the dashboard, when precision matters.
 **Decision:** `config/harness.json` holds the pinned `dsh` version and profile name. Code reads it.
 Model names, prices and rate limits go in `config/models.json` and `config/prices.json` for the same
 reason: they change without our code changing.
+
+---
+
+## D-010 · The system lives Windows-native — supersedes D-001
+**2026-12-09 · decided by the owner**
+
+**Decision:** the whole system runs natively on Windows at this repository path. No step depends on
+`wsl.exe` any more. D-001 (staging area → `~/agent-os` in WSL) is **superseded**; the NTFS-slowness
+concern it recorded applies only to *Linux* tools on `/mnt/d`, which no longer exist in the workflow.
+
+**Why:** the owner asked directly why WSL was involved. Audit showed the constraint came from the old
+build prompt, not from the harness: `dsh` is Windows-aware (its composed profile enables
+`pwsh-sandbox`, `tool-pwsh`, `terminal-pwsh` on `win32`), and node v24.13.0 on Windows already meets
+the `>=24.9.0` engine requirement. Going native removes ERR-BUILD-0001 and ERR-BUILD-0004 by
+construction — both are Windows↔WSL boundary failures.
+
+**Consequence:** harness re-pinned on Windows (B2), skills installed to the Windows user scope (B4),
+the two `.sh` scripts ported to PowerShell (B5). WSL is retired after the UI cutover is verified
+(D-013). The old WSL install stays untouched until then so nothing is destroyed before proof.
+
+---
+
+## D-011 · No local model — Ollama dropped
+**2026-12-09 · decided by the owner**
+
+**Decision:** all inference goes through the DeepSeek API. Phase 0 step 0.6 (local model benchmark on
+the P1000) is **cancelled**; Ollama stays only where it already is inside WSL, unused, and is removed
+with the distro (D-013).
+
+**Why:** owner's call. It also removes a ~3 GB model from a C: drive with ~23 GiB free and removes a
+VRAM-contestion question from every future session.
+
+---
+
+## D-012 · Custom UI = React + Vite + TS, a frontend swap over the shipped backend
+**2026-12-09 · decided by the owner**
+
+**Decision:** the custom UI is built with React + Vite + TypeScript and talks to the **unchanged**
+`dsh --profile web` backend through the gateway it already exposes (`dsh-api-gateway` +
+session/job/terminal/workspace/settings controllers). We replace the frontend, never the agent.
+
+**Why:** the owner wants a full UI change while keeping every capability the shipped UI offers. The
+shipped client is itself just a client of that API, so parity means covering the inventory, not
+rebuilding the harness. React was chosen for component-model fit with the shipped client and for
+skill support (ui-ux-pro-max targets it).
+
+**Consequence:** step C1 (API spike → `docs/dsh-api-inventory.md`) is on the critical path — no
+wiring happens before the surface is enumerated. Parity gate C4 walks the 42-row inventory.
+
+---
+
+## D-013 · WSL is retired after cutover, then its disk is reclaimed
+**2026-12-09 · decided by the owner**
+
+**Decision:** keep the Ubuntu distro installed until the Windows-native path + custom UI are verified
+end-to-end (C4/C5). After that: `wsl --unregister` Ubuntu, and the ext4 VHDX on C: is offered back to
+the owner as an approved reclaim item (it is one of the candidates in `docs/disk-reclaim.md`,
+ERR-BUILD-0002).
+
+**Why:** nothing should be destroyed before the replacement is proven, but the VHDX is real bytes on a
+critically full C:.
+
+---
+
+## D-014 · Custom UI visual direction: V3 terminal blueprint
+**2026-12-09 · decided by the owner**
+
+**Decision:** the custom UI (D-012) uses the **V3 · Terminal blueprint** mockup. Dark slate ground
+with a faint blueprint-grid undertone, monospace everywhere including chrome labels, chromatic
+color reserved for status only (green / amber / red) — no decorative accent. Medium tabular
+density: 13.5px UI text, 36px rows, 20px gutter.
+
+**Why:** chosen by the owner from three mockups with identical content (v1-dark-instrument,
+v2-light-workbench, v3-terminal-blueprint), so surface language was the only variable. The
+blueprint/terminal register fits an agent-workbench tool whose primary content is traces, diffs,
+terminals and audit events; status-only color keeps green meaning "approved/ok" and amber meaning
+"running/awaiting" without decoration diluting either signal.
+
+**Consequence:** `ui/DESIGN.md` is seeded from V3 (the token/component source of truth for C2/C3);
+
+---
+
+## D-015 · The UI speaks the wire directly — Option B, not the client packages
+**2026-12-09 · decided (build step C3)**
+
+**Decision:** the custom UI talks to the gateway over `POST /api/<endpoint>` and the
+`/api/remote.mux` WebSocket, through `ui/src/api/client.ts` (~110 lines), instead of runtime-mounting
+the official client packages (`installConnection`, `$mount`, the Serpent/Cordis tree).
+
+**Why:** the inventory guessed Option A would be "wiring is immediate", but the packages are built
+for the shipped page boot graph (a lazy module table, `window.__DSH_BOOT__`), and reproducing that
+inside a standalone Vite app is more moving parts than the wire itself. The wire needs no plugin
+tree, no Context, no RPC generation: one fetch, one socket, a correlation id. Two facts made it
+small enough to be the cheaper path: the endpoint is the URL path, and args are named parameters.
+
+**Consequence:** we own reconnect and correlation. Current behaviour: a stopped stream surfaces in
+the notice bar and the session is reopened by clicking it; there is no automatic retry yet. If
+parity work needs the client's generation/journal machinery (C4), revisit this decision rather than
+re-deriving it.
+
+**Supersedes:** the Option A recommendation recorded in `docs/dsh-api-inventory.md` §1 for the C3
+step only.
+`ui/mockups/v3-terminal-blueprint.html` is kept as its visual reference. The V1 and V2 mockups are
+deleted. Parity against the 42-row inventory (`docs/dsh-api-inventory.md`) is unaffected — this
+decision fixes appearance only.
+
+---
+
+## D-016 · The session follows Settings — the model is never sticky
+**2026-12-15 · decided**
+
+**Decision:** the workbench keeps no model of its own. Before every send, and whenever Settings names a
+different route, the client reads the Manager route (Plan mode) or the Staff route (Build mode), calls
+`session/selectModel`, and adopts the result only after the Host accepts it. Every accepted change
+prints one line in the transcript (`Model changed to Gemini 2.5 Pro (Google).`), and a rejected change
+prints `Model not changed: …` and leaves the old route in place. The dropdowns list connected
+providers only.
+
+**Why:** the owner asked for one source of truth for routing. A sticky model in the page drifts from
+Settings, and the drift is invisible: the user believes they changed the model and the agent did not.
+Printing the change makes the switch auditable, and refusing to prompt on a rejected route keeps a
+failed switch from silently running on the wrong provider.
+
+**Consequence:** the local `model` is a mirror of the Host's accepted route, never a preference. The
+route is also shown in the top bar and on every assistant message. A rejected route holds the typed
+text in `state.routeFix` and the conversation offers *Fix model in Settings* / *Resend message*.
+
+---
+
+## D-017 · One serialized queue for every settings write
+**2026-12-15 · decided**
+
+**Decision:** all settings writes go through `mutateSettings(ns, ops)`: one queue, one writer at a
+time, the revision read fresh from `settings/describe` immediately before each write, and one retry
+when the Host answers `settings/conflict`.
+
+**Why:** the Host compares `expectedRevision` with the document it holds. Four independent
+`settings/mutate` calls could interleave, and a client-held revision goes stale as soon as anything
+else writes the namespace — the write then fails with a conflict the user cannot act on.
+
+**Consequence:** the client no longer stores a revision (`mcpRevision` is gone). A conflict costs one
+extra read and one retry; a rejected write is reported, never swallowed.
+
+---
+
+## D-018 · Auto-approval lives in the session and can be taken back
+**2026-12-15 · decided**
+
+**Decision:** "always allow" applies to the open session only. Approved tools are listed in the
+transcript when they are used, and the conversation shows a chip per tool that revokes the rule.
+
+**Why:** a blanket, persisted permission is the one failure mode a harness user cannot undo. A
+session-scoped rule is still useful (the same tool called twenty times in one task) and still
+recoverable (one click puts the question back).
+
+**Consequence:** the rules live in `state.autoAllow` and are cleared when a session is opened or
+closed. Nothing is written to the Host, so nothing survives the session — by design.

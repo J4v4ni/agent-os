@@ -1,40 +1,58 @@
 {
-  "_comment": "Pinned harness identity. Code reads this file; never hardcode the version or path. Verified 2026-11-30 by running the commands in verified.",
+  "_comment": "Pinned harness identity. Code reads this file; never hardcode the version or path. Verified 2026-12-09 by running the commands in verified (Windows-native per D-010).",
   "package": "@deepseek-ai/dsh",
   "version": "0.2.2-rc.5",
-  "binary": "/home/javanvibecodes/.npm-global/bin/dsh",
-  "binaryResolvedVia": "absolute path. Do NOT rely on PATH: a Windows npm shim for the same name exists at /mnt/c/Users/Administrator/AppData/Roaming/npm/dsh (version 0.2.2-rc.1) and wins in non-login shells.",
+  "platform": "win32",
+  "binary": "C:\\Users\\Administrator\\AppData\\Roaming\\npm\\dsh.cmd",
+  "binaryResolvedVia": "npm global on Windows creates dsh (sh shim), dsh.cmd and dsh.ps1 side by side. Use dsh.cmd as the absolute path from code — it works from PowerShell, cmd and Node child_process alike. Verified 2026-12-09: Get-Command dsh -> dsh.ps1, `dsh --version` = 0.2.2-rc.5. HISTORICAL (pre D-010): a WSL copy at /home/javanvibecodes/.npm-global/bin/dsh and a Windows rc.1 shim used to shadow each other across the boundary (ERR-BUILD-0004); the WSL copy is retired after cutover (D-013). Never invoke dsh through wsl.exe.",
   "nodeEngine": ">=24.9.0",
-  "nodeInstalled": "v24.14.0",
+  "nodeInstalled": "v24.13.0 (Windows; WSL had v24.14.0 and retires with D-013)",
   "license": "MIT",
   "repository": "https://github.com/deepseek-ai/deepseek-harness",
   "profile": "headless",
-  "profileHome": "$DSH_HOME/profiles",
+  "profileHome": "%USERPROFILE%\\.dsh\\profiles",
+  "profilesOnDisk": ["web"],
+  "profilesNote": "Only `web` has a profile directory (%USERPROFILE%\\.dsh\\profiles\\web). `headless` composes from the shipped bundle with no directory present — verified 2026-12-09: `dsh --profile headless --dump-default-config` exits 0 with headless-runner mounted.",
   "launcherContract": {
     "usage": "dsh [--profile] <name> [options] [app-args...]",
     "plugin": "dsh plugin --profile <name> <pnpm-args...>",
     "flags": {
       "--profile <name>": "profile under $DSH_HOME/profiles to boot",
       "--from-default-profile <name>": "recreate a profile from the shipped template",
-      "--patch <path>": "extra patch-list overlay, repeatable",
+      "--patch <path>": "extra patch-list overlay (repeatable)",
       "--dump-config": "print composed profile tree and exit",
       "--dump-config-schema": "print JSON schema for profile entries and patches",
       "--dump-default-config": "print profile tree without user layer or patches"
     },
+    "webServe": {
+      "usage": "dsh --profile web [options]",
+      "purpose": "Serve the DeepSeek Harness browser UI (the shipped UI; our custom UI is a client of the same backend per D-012).",
+      "flags": {
+        "--host <host>": "bind address: one concrete IPv4/IPv6 literal of a local interface; wildcards rejected",
+        "--port <port>": "listen port; 0 = let the OS pick",
+        "--no-open": "do not open the Web UI in the default browser",
+        "--public-url <url>": "advertise this HTTP(S) root; grants no trust",
+        "--trusted-host <authority...>": "extra authority the /api browser-trust fence accepts (host or host:port; repeatable) — THIS is how the custom UI's origin gets admitted",
+        "--tls-cert <file> / --tls-key <file>": "serve HTTPS (PEM, pair required)"
+      },
+      "defaults": { "host": "127.0.0.1", "port": 3080 },
+      "verified": "2026-12-09, `dsh --profile web --help` on Windows"
+    },
     "notes": [
       "Profiles are an ordered stack of plugin-bundle patch layers under your own overrides.",
       "headless mode answers one task and exits; --resume <session> continues a session.",
-      "Installation pulled 673 packages over 4 minutes; it is a large plugin bundle, not a thin CLI."
+      "Windows install of rc.5: 'added 29, removed 13, changed 641 packages in 5m'."
     ]
   },
   "verified": {
-    "date": "2026-11-30",
+    "date": "2026-12-09",
     "version": "0.2.2-rc.5",
-    "resolvesFrom": "login shell: /home/javanvibecodes/.npm-global/bin/dsh"
+    "resolvesFrom": "PowerShell: (Get-Command dsh).Source = C:\\Users\\Administrator\\AppData\\Roaming\\npm\\dsh.ps1; npm ls -g shows @deepseek-ai/dsh@0.2.2-rc.5"
   },
   "unverified": [
     "Whether headless streams events incrementally.",
     "Whether headless can pause for an approval and resume from --resume.",
-    "These are the Phase 0 spike (step 0.7). Do not assume either."
+    "Runtime mounting of the official client packages (installConnection) in a standalone Vite page without the shipped boot graph — bundle+typecheck proven in C2; live mount is C3's first task. The /api surface itself is enumerated in docs/dsh-api-inventory.md (C1, done). Provider routes (openrouter/groq/google via llm-pi-ai, apiKeyEnv names only) are configured in both profile patch layers; awaiting owner keys in %USERPROFILE%\\agent-os-secrets\\env (loaded blind by scripts/start-ui.ps1).",
+    "Whether a real model call succeeds end-to-end with the existing credentials (step B6)."
   ]
 }

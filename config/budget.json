@@ -1,0 +1,37 @@
+{
+  "_comment": "Spend cap config. D-004: values live in config/, never in code. Free models inherit limits from the running model (no USD cap enforced). Paid models enforce the USD caps below before dispatching a turn.",
+  "currency": "USD",
+  "freeModels": {
+    "inheritModelLimits": true,
+    "enforceUsdCap": false,
+    "note": "Agents running on a free model/endpoint inherit rate, context, and token limits directly from the running model."
+  },
+  "paidModels": {
+    "requireCap": true,
+    "enforceUsdCap": true,
+    "note": "Non-free models require an explicit USD cap below (and platform-side cap) before dispatching."
+  },
+  "enforcement": {
+    "platformSide": {
+      "where": "Provider console account limit (e.g. DeepSeek console)",
+      "setBy": "owner (manual)",
+      "status": "NOT SET — owner action, blocking for real paid spend",
+      "note": "This is the hard cap for paid providers. Everything below is app-side enforcement."
+    },
+    "appSide": {
+      "where": "core/budget.mjs & orchestrator, before dispatching a paid model call",
+      "status": "active",
+      "rule": "For free models: inherit model limits and allow. For paid models: refuse to start a turn if cap is unset or when day-to-date >= limits.dailyUsd, month-to-date >= limits.monthlyUsd, or run >= limits.perRunUsd; surface refusal clearly."
+    }
+  },
+  "limits": {
+    "dailyUsd": 5.0,
+    "monthlyUsd": 50.0,
+    "perRunUsd": 1.0,
+    "_note": "Applied only when the running model is NOT free. Adjust to match your platform-side cap."
+  },
+  "logging": {
+    "modelCalls": "logs/model_calls.jsonl",
+    "format": "one JSON line per call with timestamp, runId, provider, model, isFree, tokensIn, tokensOut, cacheRead, cacheWrite, costUsd, durationMs, outcome"
+  }
+}

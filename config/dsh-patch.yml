@@ -1,0 +1,37 @@
+# Agent OS overlay patch for `dsh --profile web` / `dsh --profile headless`.
+# Loaded via `--patch config/dsh-patch.yml` in scripts/start-ui.ps1.
+# Keeps @deepseek-ai/dsh-base untouched (D-006) so upgrades never conflict.
+
+# 1. Trigger automatic compaction at 60% of context window (instead of default 80%)
+- id: compaction-basic
+  config:
+    thresholdRatio: 0.6
+
+# 2. New sessions start with the danger-full-access preset (Full access sandbox +
+# no approvals). The Windows ACL grant needs WRITE_OWNER on the workspace root,
+# which this non-elevated account does not have, so workspace-write fails on
+# every shell command. See orchestrator/error.md E-001.
+- id: permission
+  config:
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never
+    defaultPreset: danger-full-access
+
+# 3. Register the local Agent OS Cordis plugin
+- insert:
+    - id: agent-os
+      name: 'D:/My Coding Projects/DeepSeek Harness/Agent OS/plugins/agent-os/index.mjs'
+      config:
+        repoRoot: 'D:/My Coding Projects/DeepSeek Harness/Agent OS'
+        # Cap the max_tokens each model call reserves. OpenRouter charges the
+        # reservation against the balance, so the catalog's 393,216-token
+        # output window fails a low-balance account with 402.
+        maxOutputTokens: 16384
