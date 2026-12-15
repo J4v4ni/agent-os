@@ -1365,19 +1365,27 @@ export class Workbench {
       .join(' · ')
     if (!message) return
     const text = humanizeError(message)
-    const show = (): void => {
+    // Captured before any failover: this error belongs to the route that was
+    // running when it arrived, not to whichever route the failover moves to.
+    const route = this.state.model
+    const show = (poolExhausted = false): void => {
+      const line =
+        `${route === undefined ? '' : `${route.provider}: `}${text}` +
+        (poolExhausted
+          ? ' Every free route for this model is rate-limited right now — wait for the retry hint, or pick another model in Settings → Routing.'
+          : '')
       // Keep the failure in the transcript, not only in the short-lived notice.
       this.set({
-        notice: text,
+        notice: line,
         items: [
           ...this.state.items,
-          { kind: 'notice', key: `session-error-${Date.now()}`, text, level: 'error', origin: 'client' },
+          { kind: 'notice', key: `session-error-${Date.now()}`, text: line, level: 'error', origin: 'client' },
         ],
       })
     }
     if (this.state.poolFreeProviders && isQuotaOrRateLimitError(message)) {
       void this.tryFailoverRoute(message).then((switched) => {
-        if (!switched) show()
+        if (!switched) show(true)
       })
       return
     }
@@ -1598,7 +1606,9 @@ export class Workbench {
         return false
       }
       this.failoverAttempts += 1
-      const switchMsg = `Model quota reached from ${current.provider}. Switching to ${next.provider}...`
+      // Name the reason, not just the move: a silent failover reads as "the
+      // other provider never ran", when in fact it refused and said why.
+      const switchMsg = `Model quota reached from ${current.provider} (${briefProviderError(reason)}). Switching to ${next.provider}...`
       this.set({
         live: switchMsg,
         items: [
@@ -3078,15 +3088,163 @@ export function findFreePoolForTarget(
   return pool
 }
 
-/** Turn a provider failure into the action the user can take. */
-function humanizeError(message: string): string {
+/**
+ * A provider failure, read out of whatever the Host sent. Providers answer with
+ * JSON, and the Host often wraps that JSON in another JSON string, so the fields
+ * live two levels down. Nothing here throws: an unreadable error just yields an
+ * empty record and the caller falls back to the original text.
+ */
+interface ProviderError {
+  code?: number
+  status?: string
+  message?: string
+  quotaMetric?: string
+  quotaValue?: string
+  retryAfterMs?: number
+}
+
+/** Decode the first JSON object in a string, tolerating prose around it. */
+function decodeJsonObject(text: string): Record<string, unknown> | undefined {
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start < 0 || end <= start) return undefined
+  try {
+    return asRecord(JSON.parse(text.slice(start, end + 1)))
+  } catch {
+    return undefined
+  }
+}
+
+/** Read `code`, `status`, quota and retry fields out of a provider error body. */
+function parseProviderError(raw: string): ProviderError {
+  const out: ProviderError = {}
+
+  const readDetails = (details: unknown[]): void => {
+    for (const entry of details) {
+      const detail = asRecord(entry)
+      if (detail === undefined) continue
+      if (typeof detail.quotaMetric === 'string') out.quotaMetric ??= detail.quotaMetric
+      if (typeof detail.quotaValue === 'string') out.quotaValue ??= detail.quotaValue
+      if (typeof detail.retryDelay === 'string') {
+        const seconds = Number(detail.retryDelay.replace(/s$/i, ''))
+        if (Number.isFinite(seconds) && seconds > 0) out.retryAfterMs ??= seconds * 1000
+      }
+      if (Array.isArray(detail.violations)) readDetails(detail.violations)
+    }
+  }
+
+  const visit = (text: string, depth: number): void => {
+    if (depth > 3) return
+    const body = decodeJsonObject(text)
+    if (body === undefined) return
+    const inner = asRecord(body.error)
+    const error = inner ?? body
+    if (typeof error.code === 'number') out.code ??= error.code
+    if (typeof error.status === 'string') out.status ??= error.status
+    if (Array.isArray(error.details)) readDetails(error.details)
+    if (typeof error.message === 'string') {
+      // A nested JSON message means the real fields are one level further down.
+      if (decodeJsonObject(error.message) !== undefined) visit(error.message, depth + 1)
+      else out.message ??= error.message
+    }
+  }
+  visit(raw, 0)
+  return out
+}
+
+/** One line, no markup: collapse whitespace and drop the documentation links. */
+function tidyErrorText(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,;:)])/g, '$1')
+    .trim()
+}
+
+/** `23.4s` → `23s`; `90_000` → `1m 30s`. Used in notices and retry hints. */
+function formatDelay(ms: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1000))
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`
+}
+
+/** The quota metric's own name, without its `generativelanguage.googleapis.com/` prefix. */
+function quotaName(metric: string): string {
+  const parts = metric.split('/')
+  return parts[parts.length - 1] ?? metric
+}
+
+/**
+ * A provider failure as one readable line, e.g.
+ * `429 RESOURCE_EXHAUSTED · input tokens per minute limit exceeded on Free Tier ·
+ * generate_content_free_tier_input_token_count (limit 16000) · retry in 23s`.
+ * Returns undefined when the text holds no structured error at all.
+ */
+function summarizeProviderError(raw: string, brief: boolean): string | undefined {
+  const info = parseProviderError(raw)
+  if (info.code === undefined && info.status === undefined && info.message === undefined) {
+    return undefined
+  }
+  const parts: string[] = []
+  const head = [info.code, info.status].filter((part) => part !== undefined).join(' ')
+  if (head.length > 0) parts.push(head)
+  if (info.message !== undefined) {
+    // The first sentence carries the cause; the rest is documentation.
+    const sentence = tidyErrorText(info.message).split(/(?<=\.)\s+/)[0] ?? ''
+    if (sentence.length > 0) parts.push(brief ? sentence.slice(0, 80) : sentence)
+  }
+  if (info.quotaMetric !== undefined) {
+    parts.push(
+      `${quotaName(info.quotaMetric)}${info.quotaValue === undefined ? '' : ` (limit ${info.quotaValue})`}`,
+    )
+  }
+  const retry = info.retryAfterMs ?? retryDelayFromText(raw)
+  if (retry !== undefined) parts.push(`retry in ${formatDelay(retry)}`)
+  return parts.join(' · ')
+}
+
+/** `Please retry in 23.27s` → 23270, wherever in the message it appears. */
+function retryDelayFromText(message: string): number | undefined {
+  const match = message.match(/retry\s+(?:in|after)\s+(\d+(?:\.\d+)?)\s*(ms|s|m|h)\b/i)
+  if (match === null) return undefined
+  const value = Number(match[1])
+  if (!Number.isFinite(value) || value <= 0) return undefined
+  const unit = (match[2] ?? 's').toLowerCase()
+  if (unit === 'ms') return value
+  if (unit === 's') return value * 1000
+  if (unit === 'm') return value * 60_000
+  return value * 3_600_000
+}
+
+/** Turn a provider failure into one readable line plus the action the user can take. */
+export function humanizeError(message: string): string {
   if (/openrouter_credits|requires more credits/i.test(message)) {
     return 'OpenRouter has no credits left for this model. Add credits at openrouter.ai/settings/credits, or pick a free model in Settings → Routing.'
   }
   if (/MISSING_CREDENTIAL/i.test(message)) {
     return 'The provider key is missing. Add it in Settings → Providers.'
   }
-  return message
+  const summary = summarizeProviderError(message, false)
+  if (summary !== undefined) return summary
+  // Never dump a raw error body into the transcript: an unreadable failure is
+  // still reported, but as text the user can read, not as a wall of JSON.
+  const tidy = tidyErrorText(message)
+  return tidy.length > 600 ? `${tidy.slice(0, 600)}…` : tidy
+}
+
+/** The short form used inside a failover notice, where space is tight. */
+function briefProviderError(message: string): string {
+  const info = parseProviderError(message)
+  const parts: string[] = []
+  const head = [info.code, info.status].filter((part) => part !== undefined).join(' ')
+  if (head.length > 0) parts.push(head)
+  const retry = info.retryAfterMs ?? retryDelayFromText(message)
+  if (retry !== undefined) parts.push(`retry in ${formatDelay(retry)}`)
+  if (parts.length > 0) return parts.join(', ')
+  const tidy = tidyErrorText(message)
+  return tidy.length > 120 ? `${tidy.slice(0, 120)}…` : tidy
 }
 
 function isQuotaOrRateLimitError(message: string): boolean {
@@ -3095,10 +3253,14 @@ function isQuotaOrRateLimitError(message: string): boolean {
   )
 }
 
-function parseProviderResetAt(message: string): number {
+/** When a rate-limited route becomes usable again, from the provider's own hint. */
+export function parseProviderResetAt(message: string): number {
   const now = Date.now()
+  // A structured retry delay (e.g. Google's RetryInfo) is exact; prefer it.
+  const structured = parseProviderError(message).retryAfterMs
+  if (structured !== undefined) return now + structured
   const rel = message.match(
-    /(?:try again in|retry[- ]after[:\s]+|resets?\s+(?:in|after)\s+)(\d+(?:\.\d+)?)\s*(ms|s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b/i,
+    /(?:try again in|retry\s+(?:in|after)\s+|retry[- ]after[:\s]+|resets?\s+(?:in|after)\s+)(\d+(?:\.\d+)?)\s*(ms|s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b/i,
   )
   if (rel !== null) {
     const val = Number(rel[1])
