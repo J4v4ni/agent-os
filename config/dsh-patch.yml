@@ -28,9 +28,9 @@
 # 3. Register the local Agent OS Cordis plugin
 - insert:
     - id: agent-os
-      name: 'D:/My Coding Projects/DeepSeek Harness/Agent OS/plugins/agent-os/index.mjs'
+      name: 'D:/Coding/harness/Agent OS/plugins/agent-os/index.mjs'
       config:
-        repoRoot: 'D:/My Coding Projects/DeepSeek Harness/Agent OS'
+        repoRoot: 'D:/Coding/harness/Agent OS'
         # Cap the max_tokens each model call reserves. OpenRouter charges the
         # reservation against the balance, so low-balance OpenRouter calls are
         # capped at 16384 while other providers allow 32768 for reasoning models.

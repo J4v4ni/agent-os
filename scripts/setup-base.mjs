@@ -1,7 +1,7 @@
 /**
  * Add the COO layer to the base folder and list every project in REGISTRY.md.
  * Moves nothing and never overwrites an existing file (except the registry table).
- * Usage: node scripts/setup-base.mjs "D:\\My Coding Projects"
+ * Usage: node scripts/setup-base.mjs "D:\\Coding\\project"
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -26,7 +26,7 @@ function copyMissing(from, to) {
 
 const base = process.argv[2]
 if (!base || !existsSync(base)) {
-  console.error('Give the base folder, e.g. node scripts/setup-base.mjs "D:\\My Coding Projects"')
+  console.error('Give the base folder, e.g. node scripts/setup-base.mjs "D:\\Coding\\project"')
   process.exit(1)
 }
 copyMissing(source, resolve(base))

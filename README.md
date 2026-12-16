@@ -21,7 +21,7 @@ A layer on top of the DeepSeek harness (`dsh`).
 
 ## Set up the COO layer
 
-    node scripts/setup-base.mjs "D:\My Coding Projects"
+    node scripts/setup-base.mjs "D:\Coding\project"
 
 It moves nothing and overwrites no existing file. Run it again to refresh the registry.
 Then open a `dsh` session in the base folder to act as COO.
