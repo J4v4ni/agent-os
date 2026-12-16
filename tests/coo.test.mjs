@@ -47,10 +47,12 @@ describe('COO (workspace-wide oversight)', () => {
     const root = mkdtempSync(join(tmpdir(), 'coo-events-'))
     try {
       const first = createCOO(makeAdapter(), { repoRoot: root, workspaceRoot: root })
-      const record = first.globalEdit({ file: 'config/budget.json', change: 'update cap' }, 'coo-config-manager')
+      const record = first.globalEdit({ file: 'config/budget.json', apiKey: 'sk-12345678901234567890' }, 'coo-config-manager')
       const second = createCOO(makeAdapter(), { repoRoot: root, workspaceRoot: root })
       assert.equal(second.listGlobalEdits().length, 1)
       assert.equal(second.listGlobalEdits()[0].eventId, record.eventId)
+      assert.equal(record.change.apiKey, '[REDACTED]')
+      assert.doesNotMatch(readFileSync(join(root, 'logs', 'coo-events.jsonl'), 'utf8'), /sk-12345678901234567890/)
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
   it('persists project lifecycle confirmations', () => {

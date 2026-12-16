@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { checkBudget, computeCostUsd, recordModelCall } from '../core/budget.mjs'
+import { redactValue } from './redact.mjs'
 
 function isInside(root, target) {
   const rel = relative(root, target)
@@ -29,8 +30,9 @@ export function createCOO(adapter, config = {}) {
   const eventsPath = resolve(repoRoot, 'logs', 'coo-events.jsonl')
   function recordEvent(event) {
     mkdirSync(dirname(eventsPath), { recursive: true })
-    appendFileSync(eventsPath, `${JSON.stringify({ timestamp: new Date().toISOString(), ...event })}\n`, 'utf8')
-    return event
+    const safeEvent = redactValue({ ...event, timestamp: new Date().toISOString() })
+    appendFileSync(eventsPath, `${JSON.stringify(safeEvent)}\n`, 'utf8')
+    return safeEvent
   }
   function readWorkspaceProjects() {
     const registryPath = resolve(workspaceRoot, 'REGISTRY.md')
@@ -65,9 +67,9 @@ export function createCOO(adapter, config = {}) {
     readManagerReports,
     globalEdit(change, appliedBy) {
       const record = { eventId: randomUUID(), type: 'global-edit', change, appliedBy, status: 'recorded' }
-      recordEvent(record)
-      log.info('coo-global-edit', { eventId: record.eventId, appliedBy })
-      return record
+      const safeRecord = recordEvent(record)
+      log.info('coo-global-edit', { eventId: safeRecord.eventId, appliedBy })
+      return safeRecord
     },
     listGlobalEdits() {
       return readJsonLines(eventsPath).filter((event) => event.type === 'global-edit')
@@ -78,9 +80,9 @@ export function createCOO(adapter, config = {}) {
         folderCreated: Boolean(folderCreated), templatesPopulated: Boolean(templatesPopulated),
         handedOff: Boolean(handedOff), confirmedBy: 'coo',
       }
-      recordEvent(record)
-      log.info('coo-project-lifecycle-confirmed', { projectId, handedOff: record.handedOff })
-      return record
+      const safeRecord = recordEvent(record)
+      log.info('coo-project-lifecycle-confirmed', { projectId, handedOff: safeRecord.handedOff })
+      return safeRecord
     },
     oversightSummary() {
       const projects = readWorkspaceProjects()
