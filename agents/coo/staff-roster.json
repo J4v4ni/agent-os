@@ -1,36 +1,13 @@
 {
-  "name": "default-coo-team-roster",
-  "description": "COO team members who make top-level/global edits to the harness itself (build tools, coding tools, harness config). Separate from Staff who work on user projects.",
+  "name": "global-coo-staff-roster",
+  "description": "Workspace-wide staff reporting to the COO. These roles manage shared capabilities and provision projects; they do not implement project features.",
   "cooTeam": [
-    {
-      "id": "coo-build-lead",
-      "name": "Build Lead",
-      "role": "build-engineer",
-      "description": "Owns all build tools and the build pipeline. Makes top-level edits to build configuration, scripts, and CI.",
-      "scope": "global-build",
-      "tools": ["read", "write", "edit", "bash", "grep", "glob", "skill"]
-    },
-    {
-      "id": "coo-tools-lead",
-      "name": "Tools Lead",
-      "role": "tooling-engineer",
-      "description": "Owns all coding tools and developer tooling. Makes top-level edits to tool configuration, adapters, and the harness itself.",
-      "scope": "global-tooling",
-      "tools": ["read", "write", "edit", "bash", "grep", "glob", "skill"]
-    },
-    {
-      "id": "coo-config-lead",
-      "name": "Config Lead",
-      "role": "config-engineer",
-      "description": "Owns harness configuration (budget, routing, permissions, skills). Makes top-level edits to config files.",
-      "scope": "global-config",
-      "tools": ["read", "write", "edit", "grep", "glob", "skill"]
-    }
+    {"id":"coo-project-creator","name":"Project Creator","role":"project-provisioner","description":"Creates workspace project folders from the approved template, fills the owner's goal, updates the registry, verifies the Manager report and hands the project to its Project Manager.","scope":"workspace-project-creation","tools":["read","write","edit","bash","grep","glob"]},
+    {"id":"coo-skills-manager","name":"Skills Manager","role":"skills-engineer","description":"Creates, installs, updates and inventories globally shared Agent Skills; verifies discovery and records changes in the shared skills index.","scope":"global-skills","tools":["read","write","edit","bash","grep","glob","skill"]},
+    {"id":"coo-mcp-manager","name":"MCP Manager","role":"integration-engineer","description":"Installs, configures, updates and inventories globally shared MCP servers and verifies their tools are discoverable.","scope":"global-mcp","tools":["read","write","edit","bash","grep","glob"]},
+    {"id":"coo-tools-manager","name":"Tools Manager","role":"tooling-engineer","description":"Maintains shared developer tools, adapters and tool integrations used across projects.","scope":"global-tooling","tools":["read","write","edit","bash","grep","glob"]},
+    {"id":"coo-build-lead","name":"Build Lead","role":"build-engineer","description":"Owns the Agent OS build pipeline, scripts and CI; changes the harness repository, not project feature code.","scope":"global-build","tools":["read","write","edit","bash","grep","glob"]},
+    {"id":"coo-config-manager","name":"Config Manager","role":"config-engineer","description":"Owns global model routing, budgets, permissions and harness configuration. Never handles secret values.","scope":"global-config","tools":["read","write","edit","grep","glob"]}
   ],
-  "deployment": {
-    "via": "agentTeams",
-    "subtaskVia": "subagents/prompt",
-    "trackVia": "goals",
-    "maxConcurrent": 3
-  }
+  "deployment":{"via":"agentTeams","subtaskVia":"subagents/prompt","trackVia":"goals","maxConcurrent":4}
 }

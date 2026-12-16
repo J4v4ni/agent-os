@@ -1,44 +1,10 @@
 {
-  "name": "default-staff-roster",
-  "description": "Staff agent types the Manager can deploy in Build mode. Staff also creates new project folders and populates them with preset templates before handing off to project managers.",
+  "name": "default-project-staff-roster",
+  "description": "Staff types deployed by a Project Manager. They work only within the active project; global skills, MCP servers and tools are managed by the COO team.",
   "staff": [
-    {
-      "id": "staff-coder",
-      "name": "Coder",
-      "role": "implementer",
-      "description": "Edits files, runs commands, builds features, fixes bugs. Full toolbox in Build mode. Creates project folders and populates templates.",
-      "route": "staff",
-      "tools": ["read", "write", "edit", "bash", "grep", "glob", "web_search", "web_fetch", "skill", "session_search", "session_trace"],
-      "defaultModel": null
-    },
-    {
-      "id": "staff-reviewer",
-      "name": "Reviewer",
-      "role": "reviewer",
-      "description": "Reviews diffs, checks test coverage, verifies acceptance criteria, signs off completed handoff steps.",
-      "route": "staff",
-      "tools": ["read", "glob", "grep", "web_search", "skill", "session_search", "session_trace"],
-      "defaultModel": null
-    },
-    {
-      "id": "staff-tester",
-      "name": "Tester",
-      "role": "tester",
-      "description": "Runs tests, lints, typechecks, and reports results back to the Manager.",
-      "route": "staff",
-      "tools": ["read", "glob", "grep", "bash", "skill", "session_search"],
-      "defaultModel": null
-    }
+    {"id":"staff-coder","name":"Coder","role":"implementer","description":"Edits project files, runs commands, builds features and fixes project bugs. Does not provision workspace projects or mutate global shared resources.","route":"staff","tools":["read","write","edit","bash","grep","glob","web_search","web_fetch","skill","session_search","session_trace"],"defaultModel":null},
+    {"id":"staff-reviewer","name":"Reviewer","role":"reviewer","description":"Reviews project diffs, checks test coverage, verifies acceptance criteria and reports findings to the Project Manager.","route":"staff","tools":["read","glob","grep","web_search","skill","session_search","session_trace"],"defaultModel":null},
+    {"id":"staff-tester","name":"Tester","role":"tester","description":"Runs project tests, lints and typechecks; reports exact commands and outcomes to the Project Manager.","route":"staff","tools":["read","glob","grep","bash","skill","session_search"],"defaultModel":null}
   ],
-  "deployment": {
-    "via": "agentTeams",
-    "subtaskVia": "subagents/prompt",
-    "trackVia": "goals",
-    "maxConcurrent": 3
-  },
-  "projectLifecycle": {
-    "staffCreatesProjectFolders": true,
-    "staffPopulatesTemplates": true,
-    "handoffTo": "project-managers"
-  }
+  "deployment":{"via":"agentTeams","subtaskVia":"subagents/prompt","trackVia":"goals","maxConcurrent":3}
 }

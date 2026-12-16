@@ -1,7 +1,7 @@
 # Error log: build
 
 > Build-time error log for the Agent OS project itself (format: section 9 of the build prompt).
-> Runtime logs live in `orchestrator/error.md` and `departments/<name>/error.md`.
+> Runtime logs live in `docs/operations/runtime-errors.md` and `the affected project's own error log`.
 > Only the memory service writes these files at runtime. While building, the build agent writes them.
 
 ## Index

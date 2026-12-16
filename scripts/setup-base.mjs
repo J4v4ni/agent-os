@@ -1,6 +1,6 @@
 /**
- * Add the COO layer to the base folder and list every project in REGISTRY.md.
- * Moves nothing and never overwrites an existing file (except the registry table).
+ * Deploy the COO workspace layer from workspace-seed/ into the separate
+ * projects workspace and refresh REGISTRY.md. Existing files are preserved.
  * Usage: node scripts/setup-base.mjs "D:\\Coding\\project"
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
@@ -8,27 +8,27 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeRegistry } from './base-lib.mjs'
 
-const source = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'base')
+const source = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'workspace-seed')
 
 function copyMissing(from, to) {
   mkdirSync(to, { recursive: true })
   for (const name of readdirSync(from)) {
-    const a = join(from, name)
-    const b = join(to, name)
-    if (statSync(a).isDirectory()) copyMissing(a, b)
-    else if (existsSync(b)) console.log(`kept    ${b}`)
+    const sourcePath = join(from, name)
+    const targetPath = join(to, name)
+    if (statSync(sourcePath).isDirectory()) copyMissing(sourcePath, targetPath)
+    else if (existsSync(targetPath)) console.log(`kept    ${targetPath}`)
     else {
-      copyFileSync(a, b)
-      console.log(`created ${b}`)
+      copyFileSync(sourcePath, targetPath)
+      console.log(`created ${targetPath}`)
     }
   }
 }
 
-const base = process.argv[2]
-if (!base || !existsSync(base)) {
-  console.error('Give the base folder, e.g. node scripts/setup-base.mjs "D:\\Coding\\project"')
+const workspace = process.argv[2]
+if (!workspace || !existsSync(workspace)) {
+  console.error('Give the projects workspace, e.g. node scripts/setup-base.mjs "D:\\Coding\\project"')
   process.exit(1)
 }
-copyMissing(source, resolve(base))
-const projects = writeRegistry(resolve(base))
+copyMissing(source, resolve(workspace))
+const projects = writeRegistry(resolve(workspace))
 console.log(`REGISTRY.md lists ${projects.length} project(s).`)

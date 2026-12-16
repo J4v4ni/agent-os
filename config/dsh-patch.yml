@@ -10,7 +10,7 @@
 # 2. New sessions start with the danger-full-access preset (Full access sandbox +
 # no approvals). The Windows ACL grant needs WRITE_OWNER on the workspace root,
 # which this non-elevated account does not have, so workspace-write fails on
-# every shell command. See orchestrator/error.md E-001.
+# every shell command. See docs/operations/runtime-errors.md E-001.
 - id: permission
   config:
     presets:
@@ -28,9 +28,9 @@
 # 3. Register the local Agent OS Cordis plugin
 - insert:
     - id: agent-os
-      name: 'D:/Coding/harness/Agent OS/plugins/agent-os/index.mjs'
+      name: 'D:/Coding/harness/agent-os/plugins/agent-os/index.mjs'
       config:
-        repoRoot: 'D:/Coding/harness/Agent OS'
+        repoRoot: 'D:/Coding/harness/agent-os'
         # Cap the max_tokens each model call reserves. OpenRouter charges the
         # reservation against the balance, so low-balance OpenRouter calls are
         # capped at 16384 while other providers allow 32768 for reasoning models.
