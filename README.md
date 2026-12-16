@@ -34,7 +34,6 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) for the full ownership contract and life
 
 - Harness repository: `D:\Coding\harness\agent-os`
 - Projects workspace: `D:\Coding\project`
-- Projects are children of the workspace; the harness repository is not a project in that workspace.
 
 ## Set up or refresh the COO workspace layer
 
@@ -44,7 +43,13 @@ Run from the harness repository:
 node scripts/setup-base.mjs "D:\Coding\project"
 ```
 
-This copies missing files from `workspace-seed/` and refreshes the registry. It does not overwrite existing workspace instructions or project files.
+By default this creates missing workspace files and preserves existing ones. To refresh only the harness-owned COO and project-template instruction files, run:
+
+```powershell
+node scripts/setup-base.mjs "D:\Coding\project" --refresh-managed
+```
+
+The refresh option does not overwrite the project registry's owner-maintained text, shared-resource indexes or existing project folders/reports.
 
 ## Create a project
 

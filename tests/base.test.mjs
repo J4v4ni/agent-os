@@ -24,10 +24,29 @@ test('setup lists projects in place and keeps existing files; new-project regist
     assert.throws(() => run('new-project.mjs', base, 'shop'))
 
     const check = createReportCheck()
-    const call = { tool: 'edit', args: '{"file_path":"a.js"}', cwd: join(base, 'shop'), session: 's' }
+    const call = { tool: 'read', args: '{}', cwd: join(base, 'shop'), session: 's' }
     assert.equal(check.note(call), REPORT_NOTE)
-    assert.equal(check.note(call), null)
-    assert.equal(check.note({ ...call, session: 't', tool: 'read' }), null)
+    assert.equal(check.note({ ...call, tool: 'edit' }), null)
+    const nextSession = { ...call, session: 't', tool: 'grep' }
+    assert.equal(check.note(nextSession), REPORT_NOTE)
+    assert.equal(check.note({ ...nextSession, tool: 'write', args: '{"file_path":"MANAGER-REPORT.md"}' }), null)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+
+test('setup can refresh managed instructions without overwriting shared indexes', () => {
+  const base = mkdtempSync(join(tmpdir(), 'base-refresh-'))
+  try {
+    run('setup-base.mjs', base)
+    writeFileSync(join(base, 'AGENTS.md'), 'owner customisation')
+    writeFileSync(join(base, 'coo', 'skills', 'INDEX.md'), 'installed skill inventory')
+    run('setup-base.mjs', base)
+    assert.equal(readFileSync(join(base, 'AGENTS.md'), 'utf8'), 'owner customisation')
+    run('setup-base.mjs', base, '--refresh-managed')
+    assert.match(readFileSync(join(base, 'AGENTS.md'), 'utf8'), /top-most manager/)
+    assert.equal(readFileSync(join(base, 'coo', 'skills', 'INDEX.md'), 'utf8'), 'installed skill inventory')
   } finally {
     rmSync(base, { recursive: true, force: true })
   }
