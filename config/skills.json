@@ -37,9 +37,7 @@
       "runtime": "Python 3 standard library only, no network calls",
       "trigger": "when a task changes how something looks, feels, moves or is interacted with; not for backend, API or database design",
       "entryPoint": "scripts/search.py --design-system (full design system) or --domain/--stack (focused query)"
-    }
-  ],
-  "installed": [
+    },
     {
       "name": "rtk",
       "purpose": "Compress noisy command output (tests, diffs, git, lint, searches, logs) before it enters context.",
