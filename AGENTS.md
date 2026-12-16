@@ -34,17 +34,7 @@ start of every task, and every token here is spent on every task.
 
 ## Where things live
 
-| Path | Purpose |
-| --- | --- |
-| `AGENTS.md` | these rules |
-| `USER.md` | owner preferences (no sensitive personal facts) |
-| `orchestrator/` | routing, delegation, orchestrator memory and error log |
-| `departments/<name>/` | manager rules, config, memory, errors, skills, workflows, evals |
-| `projects/<name>/` | per-project context |
-| `core/` | queue, policy, router, scheduler, memory service |
-| `adapter/` | the only code allowed to depend on `dsh` internals |
-| `config/` | providers, models, prices, limits — values live here, never in code |
-| `build/` | build notes for the agent constructing this system |
+See `README.md` for the folder map.
 
 ## Reporting
 
