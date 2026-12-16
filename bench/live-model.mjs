@@ -19,7 +19,7 @@
 
 import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const tasksPath = resolve(root, 'bench', 'live-model.tasks.json')
@@ -50,7 +50,7 @@ const timeoutMs = Math.max(1000, Number(process.env.BENCH_TIMEOUT_MS ?? 180000))
 const inputRate = process.env.BENCH_INPUT_USD_PER_1M == null ? null : Number(process.env.BENCH_INPUT_USD_PER_1M)
 const outputRate = process.env.BENCH_OUTPUT_USD_PER_1M == null ? null : Number(process.env.BENCH_OUTPUT_USD_PER_1M)
 const runId = new Date().toISOString().replace(/[:.]/g, '-')
-const tasks = (await import(tasksPath, { with: { type: 'json' } })).default
+const tasks = (await import(pathToFileURL(tasksPath).href, { with: { type: 'json' } })).default
 
 mkdirSync(resultsDir, { recursive: true })
 const jsonlPath = resolve(resultsDir, `live-model-${runId}.jsonl`)
