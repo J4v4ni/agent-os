@@ -9,7 +9,7 @@ Anything that changes a fixed constraint or costs money needs the owner's approv
 **2026-11-30 · decided**
 
 The build prompt requires repositories on the Linux file system inside WSL2. This workspace
-(`D:\My Coding Projects\DeepSeek Harness\Agent OS`) is on NTFS. Starting a Node service, SQLite
+(`D:\Coding\harness\Agent OS`) is on NTFS. Starting a Node service, SQLite
 in WAL mode and git hooks from `/mnt/d` is slow and, for file watching and file locking, unreliable.
 
 **Decision:** treat this folder as the planning and staging area. The running project will live at
