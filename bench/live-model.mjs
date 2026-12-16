@@ -47,8 +47,8 @@ const models = [...new Set([...listArg('--model'), ...(process.env.BENCH_MODEL ?
 if (!models.length) required('', 'at least one --model or BENCH_MODEL')
 const repeats = Math.max(1, Number(arg('--repeats', process.env.BENCH_REPEATS ?? 1)))
 const timeoutMs = Math.max(1000, Number(process.env.BENCH_TIMEOUT_MS ?? 180000))
-const inputRate = Number(process.env.BENCH_INPUT_USD_PER_1M ?? 0)
-const outputRate = Number(process.env.BENCH_OUTPUT_USD_PER_1M ?? 0)
+const inputRate = process.env.BENCH_INPUT_USD_PER_1M == null ? null : Number(process.env.BENCH_INPUT_USD_PER_1M)
+const outputRate = process.env.BENCH_OUTPUT_USD_PER_1M == null ? null : Number(process.env.BENCH_OUTPUT_USD_PER_1M)
 const runId = new Date().toISOString().replace(/[:.]/g, '-')
 const tasks = (await import(tasksPath, { with: { type: 'json' } })).default
 
@@ -95,7 +95,7 @@ async function callModel(model, task) {
       : check.regex ? new RegExp(check.regex, 'i').test(output) : false,
   }))
   const passed = checks.every(check => check.passed)
-  const costUsd = inputTokens == null || outputTokens == null
+  const costUsd = inputTokens == null || outputTokens == null || inputRate == null || outputRate == null
     ? null
     : Number(((inputTokens / 1e6) * inputRate + (outputTokens / 1e6) * outputRate).toFixed(8))
   return {
