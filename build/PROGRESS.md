@@ -5,6 +5,12 @@
 
 **Last updated:** 2026-12-15 (session 12)
 
+## Session 13 — COO layer and folder map (2026-12-16)
+
+Added `base/`, `scripts/setup-base.mjs`, `scripts/new-project.mjs` and a manager-report reminder.
+The benchmark moved to `bench/`. Corrections to notes below: `ui/` is tracked in git, and
+`scripts/start-ui.ps1` uses port 1111. Not yet run against a live backend.
+
 ---
 
 ## Where we are
