@@ -1,5 +1,15 @@
 # Context-Cut Benchmark Sandbox (`Test.md`)
 
+> **Reproducibility warning:** `node bench/context-cut.mjs` runs a deterministic synthetic context-accounting exercise. It generates a test repository and calculates character counts/token estimates from file contents and precomputed summaries. It does **not** call an LLM, start dsh, execute a model tool loop, compact a live session or read provider token usage. It reproduces the synthetic baseline/new-setup calculation only. The live-model results recorded below (especially Runs 4 and 5) were separate experiments and cannot be reproduced by that command.
+
+## Benchmark types
+
+- **Synthetic context accounting:** `bench/context-cut.mjs`; no model call, estimated tokens only.
+- **Agent-driven experiments:** Runs 2 and 3; measurements were collected from a live agent/tool workflow.
+- **Live model/tool-loop experiments:** Runs 4 and 5; these used actual provider usage and real tool loops. Run 5 used the live dsh backend.
+
+A new live comparison must use the same model, provider route, sandbox, tools and task in both arms, capture actual provider usage from the session event stream, and record whether each offered context tool was actually used. Do not report synthetic character estimates as model token savings.
+
 Reproducible benchmark comparing **Baseline** (`grep` + full-file `read`) against the **Agent OS 3-Layer + Tree-sitter Repo Map Setup** (`core/repo-map.mjs` + `node:sqlite` FTS5 + `graphify` + `capToolOutput`).
 
 ---
