@@ -34,7 +34,7 @@ export function writeRegistry(base) {
   if (from < 0 || to < from) throw new Error(`${file} has no registry markers; add them and run again.`)
   const projects = findProjects(base).sort((a, b) => a.path.localeCompare(b.path))
   const rows = projects.map((p) => `| ${p.name} | ${p.path} | ${p.report ? 'yes' : 'missing'} |`)
-  const table = [START, '| Project | Path (from the base folder) | Manager report |', '| --- | --- | --- |', ...rows, ''].join('\n')
+  const table = [START, '| Project | Path (from the workspace folder) | Manager report |', '| --- | --- | --- |', ...rows, ''].join('\n')
   writeFileSync(file, text.slice(0, from) + table + text.slice(to))
   return projects
 }

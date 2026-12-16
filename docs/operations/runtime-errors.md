@@ -1,6 +1,6 @@
-# Error log: orchestrator
+# Runtime error log: Agent OS
 
-> Runtime error log for the Agent OS orchestrator (`AGENTS.md` §5: search `error.md` before changing anything to fix a failure).
+> Runtime error log for the Agent OS orchestrator (Search this log before retrying a known runtime failure).
 
 ## Index
 
