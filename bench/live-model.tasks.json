@@ -2,7 +2,7 @@
   {
     "id": "auth-signature",
     "category": "code-understanding",
-    "prompt": "Given this source file:\\n\\nexport interface SessionClaims { sub: string; role: 'admin' | 'staff' | 'user'; exp: number }\\nexport async function verifySessionToken(token: string): Promise<SessionClaims | null> {\\n  if (!token.startsWith('Bearer ')) return null\\n  return { sub: 'usr_1', role: 'staff', exp: Date.now() + 3600_000 }\\n}\\n\\nState the exact function signature and the return type. Be concise.",
+    "prompt": "Given this source file:\n\nexport interface SessionClaims { sub: string; role: 'admin' | 'staff' | 'user'; exp: number }\nexport async function verifySessionToken(token: string): Promise<SessionClaims | null> {\n  if (!token.startsWith('Bearer ')) return null\n  return { sub: 'usr_1', role: 'staff', exp: Date.now() + 3600_000 }\n}\n\nState the exact function signature and the return type. Be concise.",
     "checks": [
       {
         "name": "function name",
@@ -36,7 +36,7 @@
   {
     "id": "log-investigation",
     "category": "log-analysis",
-    "prompt": "Analyze these log lines and report the number of errors, the affected component, and the failure type.\\n\\n2026-12-16T00:10:22Z INFO http GET /health 200\\n2026-12-16T00:10:23Z ERROR billing/checkout: ECONNRESET Stripe webhook timeout on chk_142\\n2026-12-16T00:10:24Z INFO http GET /health 200\\n2026-12-16T00:10:25Z ERROR billing/checkout: ECONNRESET Stripe webhook timeout on chk_388\\n2026-12-16T00:10:26Z ERROR billing/checkout: ECONNRESET Stripe webhook timeout on chk_590",
+    "prompt": "Analyze these log lines and report the number of errors, the affected component, and the failure type.\n\n2026-12-16T00:10:22Z INFO http GET /health 200\n2026-12-16T00:10:23Z ERROR billing/checkout: ECONNRESET Stripe webhook timeout on chk_142\n2026-12-16T00:10:24Z INFO http GET /health 200\n2026-12-16T00:10:25Z ERROR billing/checkout: ECONNRESET Stripe webhook timeout on chk_388\n2026-12-16T00:10:26Z ERROR billing/checkout: ECONNRESET Stripe webhook timeout on chk_590",
     "checks": [
       {
         "name": "error count",
