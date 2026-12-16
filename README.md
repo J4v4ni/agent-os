@@ -1,27 +1,57 @@
 # Agent OS
 
-A layer on top of the DeepSeek harness (`dsh`).
+An orchestration and context-management layer on top of the DeepSeek harness (`dsh`). The harness repository and the owner's projects workspace are separate.
 
-## Where is what
+## The two-level operating model
 
-| Folder | What it does |
+1. **COO / global level:** runs from the projects workspace root. Reads the project registry and each compact Manager report, oversees all projects, and delegates global work to the COO staff team.
+2. **Project level:** each project has a Project Manager and project staff. They own that project's code, plans, implementation, tests and decisions. They report upward through the project's `MANAGER-REPORT.md`.
+
+The COO does **not** approve routine project plans or micromanage project implementation. Project Managers do not independently install or change shared global skills, MCP servers or tools; they request those changes from the COO.
+
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for the full ownership contract and lifecycle.
+
+## Folder map
+
+| Path | Responsibility |
 | --- | --- |
-| `base/` | Files copied into your coding-projects folder: COO rules, registry, global staff, project template |
-| `plugins/agent-os/` | The plugin `dsh` loads: Plan mode, logging, prompt additions, report reminder |
-| `ui/` | The web workbench |
-| `core/` | Logic behind the plugin. `manager`, `staff`, `coo` and the registries are used only by tests |
-| `adapter/` | Wrapper around `dsh` context calls (used only by tests) |
-| `config/` | Settings: models, budget, patch file, repo map |
-| `departments/`, `orchestrator/` | Older Manager/Staff rules and error logs |
-| `scripts/` | Start the UI, set up the base folder, create a project |
-| `skills/` | Skills kept with this repo |
-| `bench/` | Context-saving benchmark and its results |
-| `tests/` | Tests |
-| `build/`, `docs/` | History, decisions and reference notes |
+| `agents/coo/` | Global COO staff roster used by the runtime registry. |
+| `agents/project/` | Default project Manager/Staff configuration and roster. |
+| `adapter/` | The only layer allowed to depend on dsh internals. |
+| `core/` | Harness logic: COO oversight, Manager/Staff policy, registries, budgets, logging, context and output controls. |
+| `plugins/agent-os/` | Cordis plugin loaded by dsh. |
+| `config/` | Harness-wide settings: dsh patch, budgets, provider and Repo Map configuration. |
+| `skills/` | Repository-managed skills; user-scope installed skills may live under `~/.agents/skills`. |
+| `scripts/` | Setup, project provisioning, skill linking, compaction and UI launch commands. |
+| `workspace-seed/` | Source files copied into the separate projects workspace: COO instructions, registry, global staff playbooks and project template. |
+| `ui/` | React/Vite workbench. |
+| `bench/` | Context and model benchmark assets and recorded results. |
+| `tests/` | Automated harness and policy tests. |
+| `build/` | Harness build history, decisions and build-time error log. |
+| `docs/` | Reference documentation, including runtime error history. |
 
-## Set up the COO layer
+## Workspace locations
 
-    node scripts/setup-base.mjs "D:\Coding\project"
+- Harness repository: `D:\Coding\harness\agent-os`
+- Projects workspace: `D:\Coding\project`
+- Projects are children of the workspace; the harness repository is not a project in that workspace.
 
-It moves nothing and overwrites no existing file. Run it again to refresh the registry.
-Then open a `dsh` session in the base folder to act as COO.
+## Set up or refresh the COO workspace layer
+
+Run from the harness repository:
+
+```powershell
+node scripts/setup-base.mjs "D:\Coding\project"
+```
+
+This copies missing files from `workspace-seed/` and refreshes the registry. It does not overwrite existing workspace instructions or project files.
+
+## Create a project
+
+The COO's Project Creator staff member runs:
+
+```powershell
+node scripts/new-project.mjs "D:\Coding\project" "Project Name"
+```
+
+The creator fills the goal using the owner's words, verifies the template and registry entry, then hands the folder to its Project Manager. Project staff do not create or provision workspace projects.

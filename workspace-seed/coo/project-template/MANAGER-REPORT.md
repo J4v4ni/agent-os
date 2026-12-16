@@ -1,16 +1,21 @@
 # Manager report — {{name}}
 
-Short notes only. Keep under 60 lines: keep the last 5 sessions and fold older ones into "Earlier".
+Compact status channel from this Project Manager to the COO.
+Keep under 60 lines. Retain the latest 5 sessions; fold older history into Earlier.
 
-## Now
+## Current
 - State:
 - Next:
-- Blocked on:
+- Blocked:
 
 ## Sessions (newest first)
-<!-- ### YYYY-MM-DD
+<!-- One compact block per session:
+### YYYY-MM-DD — short task label
 - Done:
 - Changed:
-- Errors → fix: -->
+- Errors → fix:
+- Verify: command → actual outcome (or not run)
+-->
 
 ## Earlier
+-
