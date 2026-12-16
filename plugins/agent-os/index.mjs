@@ -12,6 +12,7 @@ import { resolve } from 'node:path'
 import { classifyBlock, formatBlockLine, formatBlockNote } from '../../core/block-report.mjs'
 import { checkBudget, computeCostUsd, recordModelCall } from '../../core/budget.mjs'
 import { createHarnessLog, attachHarnessLog, describeError } from '../../core/harness-log.mjs'
+import { createReportCheck } from '../../core/report-check.mjs'
 import { createRepoMapCache } from '../../core/repo-map.mjs'
 import { capToolOutput, hasRtk, wrapCommandWithRtk } from '../../core/rtk.mjs'
 import { createWikiIndexCache } from '../../core/wiki.mjs'
@@ -307,6 +308,26 @@ export function apply(ctx, config = {}) {
     ctx.effect?.(() => offBlock, 'agent-os: blocked tool report')
     ctx.effect?.(() => offTrace, 'agent-os: tool trace')
     log.info('block-report-armed', { rules: 9 })
+
+    // Sessions that change files are told to update the manager report.
+    const reportCheck = createReportCheck()
+    const offReport = toolCtx.on('tools/post-execute', async (exec, result, next) => {
+      const decision = await next()
+      if (result?.isError === true || decision?.kind !== 'accept' || decision.value !== undefined) return decision
+      const note = reportCheck.note({
+        tool: exec?.name,
+        args: exec?.arguments,
+        cwd: exec?.agent?.cwd,
+        session: exec?.agent?.session,
+      })
+      if (note === null) return decision
+      log.info('manager-report-reminder', { session: exec?.agent?.session })
+      const content = Array.isArray(decision.content)
+        ? decision.content
+        : Array.isArray(result?.content) ? result.content : []
+      return { ...decision, content: [...content, { type: 'text', text: note }] }
+    })
+    ctx.effect?.(() => offReport, 'agent-os: manager report reminder')
 
     const off = toolCtx.on('tools/pre-execute', async (exec, next) => {
       if (exec.agent === undefined || allowed.has(exec.name)) return next()
