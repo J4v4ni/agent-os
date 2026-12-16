@@ -55,7 +55,7 @@ $env:BENCH_INPUT_USD_PER_1M = "0.20"
 $env:BENCH_OUTPUT_USD_PER_1M = "0.60"
 ```
 
-For free/local models leave both unset (cost is reported as zero when usage is available).
+If pricing is unset, cost is reported as `n/a` rather than guessed.
 
 ## Results and interpretation
 
