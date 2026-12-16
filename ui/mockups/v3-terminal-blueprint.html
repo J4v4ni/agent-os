@@ -63,7 +63,7 @@
   .rail .brand{
     width:28px;height:28px;border-radius:var(--r-s);
     border:1px solid var(--line);background:var(--raise);
-    color:var(--text);display:grid;place-items:center;
+    color:var(--ok);display:grid;place-items:center;
     font-weight:700;font-size:12px;margin-bottom:12px;
   }
   .rail button{
@@ -260,7 +260,18 @@
 
   <!-- ============ nav rail ============ -->
   <nav class="rail" aria-label="Primary">
-    <div class="brand">A</div>
+    <svg class="brand" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+      <!-- Terminal window -->
+      <rect x="2" y="3" width="20" height="18" rx="2"/>
+      <!-- Terminal title bar dots -->
+      <circle cx="6" cy="7" r="1.5" fill="var(--ok)"/>
+      <circle cx="12" cy="7" r="1.5" fill="var(--ok)"/>
+      <circle cx="18" cy="7" r="1.5" fill="var(--ok)"/>
+      <!-- Prompt lines -->
+      <path d="M6 12h12M6 16h8M6 20h4"/>
+      <!-- Cursor indicator at bottom -->
+      <path d="M10 21.5l2-2 2 2" stroke-width="1.2"/>
+    </svg>
     <button class="on" title="Sessions" aria-label="Sessions">
       <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l1.7-3.4A8 8 0 1 1 21 12z"/></svg>
     </button>

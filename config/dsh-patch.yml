@@ -32,6 +32,23 @@
       config:
         repoRoot: 'D:/My Coding Projects/DeepSeek Harness/Agent OS'
         # Cap the max_tokens each model call reserves. OpenRouter charges the
-        # reservation against the balance, so the catalog's 393,216-token
-        # output window fails a low-balance account with 402.
-        maxOutputTokens: 16384
+        # reservation against the balance, so low-balance OpenRouter calls are
+        # capped at 16384 while other providers allow 32768 for reasoning models.
+        maxOutputTokens: 32768
+        openrouterMaxOutputTokens: 16384
+
+# 4. Wire the 3-layer context/indexing stack (context-mode + mgrep alongside graphify)
+- id: mcp-manager
+  config:
+    servers:
+      context-mode:
+        transport: stdio
+        command: context-mode.cmd
+        args: []
+        startupTimeoutMs: 60000
+      mgrep:
+        transport: stdio
+        command: mgrep.cmd
+        args:
+          - mcp
+        startupTimeoutMs: 60000

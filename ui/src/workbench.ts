@@ -129,9 +129,16 @@ export interface PublicModel {
 
 export interface UserQuestion {
   id: string
+  itemId?: string
   prompt: string
   options?: string[]
   answered?: string
+}
+
+export interface ImageAttachment {
+  data: string
+  mimeType: string
+  name?: string
 }
 
 /** Inspector tabs. Every one of them reads a Host endpoint for the open session. */
@@ -237,6 +244,8 @@ export interface WorkbenchState {
   exhaustedRoutes: string[]
   /** cmux-style auto-opened subagent pane when a subagent is running. */
   activeSubagent?: SubagentPaneState
+  /** Subagent sessions of the open session (the agent team), from `session/list`. */
+  subagents?: SessionSummary[]
 }
 
 /** One file open in the file view. Text is what the Host returned. */
@@ -425,7 +434,10 @@ export class Workbench {
   }
 
   toggleInspector(): void {
-    this.set({ inspectorOpen: !this.state.inspectorOpen })
+    const open = !this.state.inspectorOpen
+    this.set({ inspectorOpen: open })
+    // The inspector shows live changes and jobs, so its streams start on open.
+    if (open && this.state.activeId !== undefined) void this.loadTab(this.state.tab)
   }
 
   async setAgentMode(mode: 'build' | 'plan'): Promise<void> {
@@ -653,10 +665,12 @@ export class Workbench {
     }
     this.set({ creating: true, notice: undefined })
     try {
+      const wantPlan = this.state.agentMode === 'plan'
       const created = await rpc<{ sessionId: string }>('session/create', { request: { cwd: dir } })
       window.localStorage.setItem(CWD_KEY, dir)
       this.set({ creating: false })
       await this.openSession(created.sessionId)
+      if (wantPlan) await this.setAgentMode('plan')
       void this.refreshSessions()
     } catch (error) {
       this.set({ creating: false, notice: errorText(error) })
@@ -706,10 +720,12 @@ export class Workbench {
   async newSessionInWorkspace(workspaceId: string): Promise<void> {
     this.set({ creating: true, notice: undefined })
     try {
+      const wantPlan = this.state.agentMode === 'plan'
       const created = await rpc<{ sessionId: string }>('session/create', { request: { workspaceId } })
       this.set({ creating: false })
       await this.refreshSessions()
       await this.openSession(created.sessionId)
+      if (wantPlan) await this.setAgentMode('plan')
     } catch (error) {
       this.set({ creating: false, notice: `Could not start a session: ${errorText(error)}` })
     }
@@ -997,6 +1013,7 @@ export class Workbench {
       file: undefined,
       changes: undefined,
       jobs: undefined,
+      subagents: undefined,
       // Terminals and open files belong to one session, so both docks close.
       terminalOpen: false,
       terminalId: undefined,
@@ -1034,6 +1051,10 @@ export class Workbench {
     const qCtrl = new AbortController()
     this.questionsAbort = qCtrl
     void this.questionsLoop(sessionId, qCtrl)
+
+    // Track the agent team for this session from the first moment it opens.
+    this.startSubagentPolling(sessionId)
+    void this.pollSubagents(sessionId)
 
     // The session inherits the routing saved in Settings.
     void this.applyRoutingDefaults(sessionId)
@@ -1215,35 +1236,35 @@ export class Workbench {
     }
   }
 
-  private async questionsLoop(sessionId: string, control: AbortController): Promise<void> {
-    try {
-      const frames = openStream<{ id?: string; questionId?: string; prompt?: string; question?: string; options?: string[] }>(
-        'userQuestions/attachWait',
-        { request: { sessionId } },
-        control.signal,
-      )
-      for await (const frame of frames) {
-        if (control.signal.aborted) return
-        const id = frame.questionId ?? frame.id
-        const prompt = frame.prompt ?? frame.question
-        if (!id || !prompt) continue
-        if (this.state.questions.some((q) => q.id === id)) continue
-        this.set({ questions: [...this.state.questions, { id, prompt, options: frame.options }] })
-      }
-    } catch (error) {
-      // Optional stream: most sessions have no pending questions at all.
-      if (!control.signal.aborted) this.trace('userQuestions/attachWait', error)
-    }
+  private async questionsLoop(_sessionId: string, _control: AbortController): Promise<void> {
+    // Pending ask_user_question / exit_plan_mode calls are surfaced directly
+    // from live assistant/message tool-call events in applyEvent().
   }
 
   async answerQuestion(questionId: string, answer: string): Promise<void> {
     const sessionId = this.state.activeId
     if (sessionId === undefined || answer.trim().length === 0) return
+    const q = this.state.questions.find((row) => row.id === questionId)
+    const itemId = q?.itemId ?? questionId
+    const trimmed = answer.trim()
+    const selected = q?.options?.includes(trimmed) ? [trimmed] : []
     this.set({
-      questions: this.state.questions.map((q) => (q.id === questionId ? { ...q, answered: answer } : q)),
+      questions: this.state.questions.map((row) => (row.id === questionId ? { ...row, answered: trimmed } : row)),
     })
     try {
-      await rpc('userQuestions/answer', { request: { sessionId, questionId, answer } })
+      await rpc('userQuestions/answer', {
+        agentId: sessionId,
+        callId: questionId,
+        answer: {
+          answers: [
+            {
+              id: itemId,
+              selected,
+              ...(selected.length === 0 ? { custom: trimmed } : {}),
+            },
+          ],
+        },
+      })
     } catch (error) {
       this.set({ notice: `Could not answer question: ${errorText(error)}` })
     }
@@ -1440,15 +1461,6 @@ export class Workbench {
     if (!this.state.autoAllow.includes(toolName)) return
     this.set({ autoAllow: this.state.autoAllow.filter((name) => name !== toolName) })
     this.note(`${toolName} asks again before it runs.`)
-  }
-
-  /** Derive a concise session title from the first prompt when untitled. */
-  private smartTitle(prompt: string): string {
-    const clean = prompt.replace(/\s+/g, ' ').replace(/^[^A-Za-z0-9]+/, '').trim()
-    if (clean.length <= 44) return clean || 'New session'
-    const cut = clean.slice(0, 44)
-    const space = cut.lastIndexOf(' ')
-    return (space > 16 ? cut.slice(0, space) : cut).trim() + '…'
   }
 
   setProjectsRoot(path: string): void {
@@ -1694,6 +1706,13 @@ export class Workbench {
       const subs = list.items.filter(
         (row) => row.origin === 'subagent' && (row.parentSessionId === parentSessionId || row.parentSessionId === undefined),
       )
+      if (this.state.activeId === parentSessionId) {
+        const prev = this.state.subagents ?? []
+        const same =
+          prev.length === subs.length &&
+          prev.every((row, i) => row.sessionId === subs[i]?.sessionId && row.running === subs[i]?.running && row.updatedAt === subs[i]?.updatedAt)
+        if (!same) this.set({ subagents: subs })
+      }
       const active = this.state.activeSubagent
       if (active !== undefined) {
         const match = subs.find((row) => row.sessionId === active.sessionId)
@@ -1774,6 +1793,12 @@ export class Workbench {
     }
   }
 
+  /** Open the subagent pane for one team member row. */
+  async openAgent(sessionId: string): Promise<void> {
+    const row = (this.state.subagents ?? []).find((item) => item.sessionId === sessionId)
+    if (row !== undefined) await this.openSubagentPane(row)
+  }
+
   async sendToSubagent(text: string): Promise<void> {
     const sub = this.state.activeSubagent
     const body = text.trim()
@@ -1803,14 +1828,10 @@ export class Workbench {
   }
 
   /** Admit one prompt on the open Session. Queued while a turn is running. */
-  async send(text: string): Promise<void> {
+  async send(text: string, images: ImageAttachment[] = []): Promise<void> {
     const sessionId = this.state.activeId
     const body = text.trim()
-    if (sessionId === undefined || body.length === 0) return
-    const needsName =
-      this.state.title === undefined ||
-      this.state.title === 'Untitled' ||
-      this.state.title === 'Untitled session'
+    if (sessionId === undefined || (body.length === 0 && images.length === 0)) return
     try {
       this.failoverAttempts = 0
       // A new message supersedes any recovery bar left by the previous one.
@@ -1833,21 +1854,17 @@ export class Workbench {
         }
       }
       this.startSubagentPolling(sessionId)
+      const content: Array<{ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }> = []
+      if (body.length > 0) content.push({ type: 'text', text: body })
+      for (const img of images) content.push({ type: 'image', data: img.data, mimeType: img.mimeType })
       await rpc('session/prompt', {
         request: {
           requestId: crypto.randomUUID(),
           sessionId,
           mode: 'queue',
-          content: [{ type: 'text', text: body }],
+          content,
         },
       })
-      if (needsName && this.state.items.filter((i) => i.kind === 'user').length === 0) {
-        const autoTitle = this.smartTitle(body)
-        this.set({ title: autoTitle })
-        void rpc('session/rename', { request: { sessionId, title: autoTitle } })
-          .then(() => this.refreshSessions())
-          .catch(() => {})
-      }
     } catch (error) {
       const msg = errorText(error)
       if (this.state.poolFreeProviders && isQuotaOrRateLimitError(msg)) {
@@ -1982,6 +1999,12 @@ export class Workbench {
     const sessionId = this.state.activeId
     if (sessionId === undefined || (tab !== 'session' && force === false && this.tabLoaded(tab))) return
     try {
+      if (tab === 'session') {
+        // The Session tab summarizes live changes and jobs, so both streams run
+        // while it is open, not only after their own tab was visited.
+        if (this.state.changes === undefined) await this.watchChanges(sessionId)
+        if (this.state.jobs === undefined) await this.watchJobs(sessionId)
+      }
       if (tab === 'files') {
         const listing = await rpc<WorkspaceListing>('workspaceFiles/list', {
           workspaceFileScopeId: sessionId,
@@ -1989,8 +2012,8 @@ export class Workbench {
         })
         this.set({ files: listing, file: undefined })
       }
-      if (tab === 'changes') await this.watchChanges(sessionId)
-      if (tab === 'jobs') await this.watchJobs(sessionId)
+      if (tab === 'changes') await this.watchChanges(sessionId, force)
+      if (tab === 'jobs') await this.watchJobs(sessionId, force)
     } catch (error) {
       this.set({ notice: `${tab} failed: ${errorText(error)}` })
     }
@@ -2007,7 +2030,8 @@ export class Workbench {
    * Follow the workspace watch. The Host sends `ready`, then one `change` per
    * invalidation with an absolute path, so the list shows real file paths.
    */
-  private async watchChanges(sessionId: string): Promise<void> {
+  private async watchChanges(sessionId: string, force = false): Promise<void> {
+    if (!force && this.state.changes !== undefined) return
     this.changesAbort?.abort()
     const control = new AbortController()
     this.changesAbort = control
@@ -2037,7 +2061,8 @@ export class Workbench {
   }
 
   /** Follow the job roster of this Session. */
-  private async watchJobs(sessionId: string): Promise<void> {
+  private async watchJobs(sessionId: string, force = false): Promise<void> {
+    if (!force && this.state.jobs !== undefined) return
     this.jobsAbort?.abort()
     const control = new AbortController()
     this.jobsAbort = control
@@ -2685,12 +2710,50 @@ export class Workbench {
         for (const block of blocks) {
           const call = asRecord(block)
           if (call?.type !== 'tool-call') continue
+          const callId = String(call.id ?? '')
+          const toolName = String(call.name ?? 'tool')
+          const rawArgs = typeof call.arguments === 'string' ? call.arguments : ''
           calls.push({
-            callId: String(call.id ?? ''),
-            name: String(call.name ?? 'tool'),
-            args: typeof call.arguments === 'string' ? call.arguments : '',
+            callId,
+            name: toolName,
+            args: rawArgs,
             status: 'running',
           })
+          if (syncMode && callId.length > 0 && !this.state.questions.some((q) => q.id === callId)) {
+            if (toolName === 'exit_plan_mode') {
+              this.set({
+                questions: [
+                  ...this.state.questions,
+                  {
+                    id: callId,
+                    itemId: 'plan-review',
+                    prompt: 'Approve this plan and leave plan mode?',
+                    options: ['Approve', 'Keep planning'],
+                  },
+                ],
+              })
+            } else if (toolName === 'ask_user_question') {
+              try {
+                const parsed = JSON.parse(rawArgs) as { questions?: Array<{ id?: string; question?: string; options?: Array<{ label?: string }> }> }
+                const first = parsed.questions?.[0]
+                if (first?.question) {
+                  this.set({
+                    questions: [
+                      ...this.state.questions,
+                      {
+                        id: callId,
+                        itemId: first.id ?? callId,
+                        prompt: first.question,
+                        options: first.options?.map((o) => o.label ?? '').filter(Boolean),
+                      },
+                    ],
+                  })
+                }
+              } catch {
+                // Ignore malformed partial arguments.
+              }
+            }
+          }
         }
         // The Host stamps every assistant message with the route that produced
         // it, so a turn keeps its attribution after a failover or a model change.
@@ -2716,6 +2779,13 @@ export class Workbench {
         const callId = String(source?.callId ?? '')
         const failed = message?.isError === true || data?.error !== undefined
         const result = clip(contentText(message?.content), 500)
+        if (syncMode && this.state.questions.some((q) => q.id === callId && q.answered === undefined)) {
+          this.set({
+            questions: this.state.questions.map((q) =>
+              q.id === callId ? { ...q, answered: failed ? 'Dismissed' : 'Answered' } : q,
+            ),
+          })
+        }
         for (let index = items.length - 1; index >= 0; index -= 1) {
           const item = items[index]
           if (item.kind !== 'assistant') continue
@@ -2729,7 +2799,10 @@ export class Workbench {
       }
       case 'session/title': {
         const title = data?.title
-        if (typeof title === 'string') this.set({ title })
+        if (typeof title === 'string') {
+          this.set({ title })
+          if (syncMode) void this.refreshSessions()
+        }
         return
       }
       case 'compaction/summary': {

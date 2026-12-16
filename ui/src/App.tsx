@@ -7,7 +7,7 @@ import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } fro
 import type { ReactNode } from 'react'
 import { workbench } from './workbench'
 import { modelLabel, toolArgsForCall } from './workbench'
-import type { Approval, Item, SubagentPaneState, UserQuestion, View, WorkbenchState } from './workbench'
+import type { Approval, ImageAttachment, Item, SubagentPaneState, UserQuestion, View, WorkbenchState } from './workbench'
 import type { SessionSummary, WorkspaceRow } from './api/types'
 import { Panels } from './panels'
 import { Inspector } from './inspector'
@@ -68,19 +68,68 @@ function shortTime(at: number): string {
 
 // --------------------------------------------------------------------- states
 
+const SPLASH_STEPS = [
+  { code: '01', label: 'CORE SYSTEMS', state: 'ONLINE' },
+  { code: '02', label: 'HARNESS LINK', state: 'SYNCING' },
+  { code: '03', label: 'SESSION CHANNEL', state: 'ARMED' },
+]
+
 function Splash({ text = 'Connecting to the harness…' }: { text?: string }) {
   return (
-    <div className="gate">
-      <div className="gate-card">
-        <svg className="brand big" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="2" y="3" width="20" height="18" rx="2"/>
-          <circle cx="6" cy="7" r="1.5" fill="currentColor"/>
-          <circle cx="12" cy="7" r="1.5" fill="currentColor"/>
-          <circle cx="18" cy="7" r="1.5" fill="currentColor"/>
-          <path d="M6 12h12M6 16h8M6 20h4"/>
-          <path d="M10 21.5l2-2 2 2" strokeWidth="1.2"/>
-        </svg>
-        <p className="gate-title">{text}</p>
+    <div className="gate splash" role="status" aria-live="polite" aria-busy="true">
+      <div className="splash-grid" aria-hidden="true" />
+      <div className="splash-frame">
+        <span className="splash-corner tl" aria-hidden="true" />
+        <span className="splash-corner tr" aria-hidden="true" />
+        <span className="splash-corner bl" aria-hidden="true" />
+        <span className="splash-corner br" aria-hidden="true" />
+
+        <div className="splash-logo" aria-hidden="true">
+          <svg viewBox="0 0 140 140" fill="none">
+            <g className="sp-ring outer">
+              <circle cx="70" cy="70" r="62" strokeDasharray="4 9" />
+              <circle cx="70" cy="70" r="54" strokeDasharray="120 40" />
+            </g>
+            <g className="sp-ring inner">
+              <circle cx="70" cy="70" r="44" strokeDasharray="26 14" />
+            </g>
+            <g className="sp-ticks">
+              <path d="M70 2v10M70 128v10M2 70h10M128 70h10" />
+              <path d="M22 22l7 7M118 22l-7 7M22 118l7-7M118 118l-7-7" />
+            </g>
+            <g className="sp-brand">
+              <rect x="47" y="50" width="46" height="42" rx="4" strokeWidth="2" />
+              <circle cx="58" cy="60" r="2.6" fill="currentColor" stroke="none" />
+              <circle cx="70" cy="60" r="2.6" fill="currentColor" stroke="none" />
+              <circle cx="82" cy="60" r="2.6" fill="currentColor" stroke="none" />
+              <path d="M58 72h24M58 80h16M58 88h8" strokeWidth="1.8" />
+              <path d="M65 93l5-5 5 5" strokeWidth="1.6" />
+            </g>
+            <line className="sp-sweep" x1="70" y1="70" x2="70" y2="8" />
+            <line className="sp-scan" x1="44" y1="0" x2="96" y2="0" />
+          </svg>
+        </div>
+
+        <div className="splash-title">
+          <span>AGENT</span> <b>OS</b>
+          <span className="splash-ver">TACTICAL WORKBENCH</span>
+        </div>
+        <p className="splash-status">
+          {text}
+          <span className="splash-cursor" aria-hidden="true" />
+        </p>
+        <div className="splash-bar" aria-hidden="true">
+          <i />
+        </div>
+        <ul className="splash-log" aria-hidden="true">
+          {SPLASH_STEPS.map((step, index) => (
+            <li key={step.code} style={{ animationDelay: `${0.45 + index * 0.3}s` }}>
+              <span className="sp-code">{step.code}</span>
+              <span className="sp-label">{step.label}</span>
+              <span className="sp-state">{step.state}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   )
@@ -118,7 +167,7 @@ function NotConnected({ message, onRetry }: { message: string; onRetry: () => vo
 // ----------------------------------------------------------------------- rail
 
 const RAIL: { view: View; label: string; icon: string[] }[] = [
-  { view: 'sessions', label: 'Sessions', icon: ['M21 12a8 8 0 0 1-8 8H4l1.7-3.4A8 8 0 1 1 21 12z'] },
+  { view: 'sessions', label: 'Chat', icon: ['M21 12a8 8 0 0 1-8 8H4l1.7-3.4A8 8 0 1 1 21 12z'] },
   {
     view: 'models',
     label: 'Models',
@@ -141,11 +190,11 @@ const RAIL: { view: View; label: string; icon: string[] }[] = [
 function Rail({ view, onSelect }: { view: View; onSelect: (view: View) => void }) {
   return (
     <nav className="rail" aria-label="Primary">
-      <svg className="brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg className="brand" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="2" y="3" width="20" height="18" rx="2"/>
-        <circle cx="6" cy="7" r="1.5" fill="currentColor"/>
-        <circle cx="12" cy="7" r="1.5" fill="currentColor"/>
-        <circle cx="18" cy="7" r="1.5" fill="currentColor"/>
+        <circle cx="6" cy="7" r="1.5" fill="var(--ok)"/>
+        <circle cx="12" cy="7" r="1.5" fill="var(--ok)"/>
+        <circle cx="18" cy="7" r="1.5" fill="var(--ok)"/>
         <path d="M6 12h12M6 16h8M6 20h4"/>
         <path d="M10 21.5l2-2 2 2" strokeWidth="1.2"/>
       </svg>
@@ -488,7 +537,7 @@ function Sessions({ state, onCommands }: { state: WorkbenchState; onCommands: ()
   return (
     <aside className="side">
       <div className="side-head">
-        <span className="side-title">Sessions</span>
+        <span className="side-title">Projects</span>
         <button
           className={searchOpen ? 'iconbtn on' : 'iconbtn'}
           title="Search sessions"
@@ -511,16 +560,6 @@ function Sessions({ state, onCommands }: { state: WorkbenchState; onCommands: ()
         >
           <svg {...svgProps}>
             <path d="M4 7h16M4 12h16M4 17h10" />
-          </svg>
-        </button>
-        <button
-          className={adding ? 'iconbtn on' : 'iconbtn'}
-          title="Add project"
-          aria-label="Add project"
-          onClick={() => setAdding(!adding)}
-        >
-          <svg {...svgProps}>
-            <path d="M12 5v14M5 12h14" />
           </svg>
         </button>
       </div>
@@ -1173,14 +1212,34 @@ function savePromptHistory(rows: string[]): void {
   }
 }
 
+function readImageFile(file: File): Promise<ImageAttachment | undefined> {
+  if (!file.type.startsWith('image/')) return Promise.resolve(undefined)
+  return new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : ''
+      const comma = result.indexOf(',')
+      if (comma === -1) {
+        resolve(undefined)
+        return
+      }
+      resolve({ data: result.slice(comma + 1), mimeType: file.type, name: file.name || 'image' })
+    }
+    reader.onerror = () => resolve(undefined)
+    reader.readAsDataURL(file)
+  })
+}
+
 function Composer({ state }: { state: WorkbenchState }) {
   const [text, setText] = useState('')
+  const [images, setImages] = useState<ImageAttachment[]>([])
   // -1 means the draft is being edited; n means row n of the sent history.
   const [history, setHistory] = useState<string[]>(loadPromptHistory)
   const [index, setIndex] = useState(-1)
   const stash = useRef('')
   const moveCaret = useRef(false)
   const area = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const ready = state.activeId !== undefined
 
   // Grow with the text, up to eight lines, so a multi-line message stays visible.
@@ -1205,27 +1264,60 @@ function Composer({ state }: { state: WorkbenchState }) {
     moveCaret.current = true
   }
 
+  const attachFiles = async (files: FileList | File[] | null | undefined): Promise<void> => {
+    if (!files || files.length === 0) return
+    const loaded = (await Promise.all([...files].map(readImageFile))).filter(
+      (item): item is ImageAttachment => item !== undefined,
+    )
+    if (loaded.length > 0) setImages((prev) => [...prev, ...loaded])
+  }
+
   const submit = (): void => {
     const body = text.trim()
-    if (!ready || body.length === 0) return
-    void workbench.send(text)
+    if (!ready || (body.length === 0 && images.length === 0)) return
+    void workbench.send(text, images)
     setText('')
+    setImages([])
     setIndex(-1)
     stash.current = ''
-    const rows = [...history, body]
-    setHistory(rows)
-    savePromptHistory(rows)
+    if (body.length > 0) {
+      const rows = [...history, body]
+      setHistory(rows)
+      savePromptHistory(rows)
+    }
   }
 
   return (
     <div className="comp">
       <div className="box">
+        {images.length > 0 && (
+          <div className="chips" style={{ padding: '6px 10px 0', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {images.map((img, i) => (
+              <span key={`${img.name ?? 'img'}-${i}`} className="chip">
+                {img.name ?? 'image'}
+                <button
+                  type="button"
+                  className="iconbtn"
+                  title="Remove attachment"
+                  aria-label="Remove attachment"
+                  onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <textarea
           ref={area}
           rows={1}
           value={text}
           placeholder={ready ? 'Message the agent…' : 'Start a session first'}
           disabled={!ready}
+          onPaste={(event) => {
+            const items = event.clipboardData?.files
+            if (items && items.length > 0) void attachFiles(items)
+          }}
           onChange={(event) => {
             setIndex(-1)
             setText(event.target.value)
@@ -1262,6 +1354,26 @@ function Composer({ state }: { state: WorkbenchState }) {
           }}
         />
         <div className="under">
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(event) => {
+              void attachFiles(event.target.files)
+              event.target.value = ''
+            }}
+          />
+          <button
+            type="button"
+            className="chip"
+            disabled={!ready}
+            title="Attach image"
+            onClick={() => fileInput.current?.click()}
+          >
+            + Image
+          </button>
           <select
             className="chip select"
             aria-label="Agent mode"
@@ -1284,7 +1396,7 @@ function Composer({ state }: { state: WorkbenchState }) {
               Stop
             </button>
           )}
-          <button className="send" disabled={!ready || text.trim().length === 0} onClick={submit}>
+          <button className="send" disabled={!ready || (text.trim().length === 0 && images.length === 0)} onClick={submit}>
             Send ⏎
           </button>
         </div>
@@ -1442,7 +1554,7 @@ function Shell({ state }: { state: WorkbenchState }) {
           <FileView key={state.activeId ?? 'none'} state={state} />
         </Suspense>
       )}
-      {chatting ? <Conversation state={state} /> : <Panels state={state} />}
+      {chatting ? <Conversation state={state} /> : <Panels key={state.view} state={state} />}
       {chatting && state.terminalOpen && <TerminalDock state={state} />}
       {chatting && <Composer state={state} />}
       {showSub && state.activeSubagent !== undefined && <SubagentPane sub={state.activeSubagent} />}

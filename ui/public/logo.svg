@@ -1,10 +1,10 @@
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
   <!-- Terminal window -->
   <rect x="2" y="3" width="20" height="18" rx="2"/>
   <!-- Terminal title bar dots -->
-  <circle cx="6" cy="7" r="1.5" fill="currentColor"/>
-  <circle cx="12" cy="7" r="1.5" fill="currentColor"/>
-  <circle cx="18" cy="7" r="1.5" fill="currentColor"/>
+  <circle cx="6" cy="7" r="1.5" fill="var(--ok)"/>
+  <circle cx="12" cy="7" r="1.5" fill="var(--ok)"/>
+  <circle cx="18" cy="7" r="1.5" fill="var(--ok)"/>
   <!-- Prompt lines -->
   <path d="M6 12h12M6 16h8M6 20h4"/>
   <!-- Cursor indicator at bottom -->

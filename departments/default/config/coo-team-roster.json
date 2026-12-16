@@ -1,0 +1,36 @@
+{
+  "name": "default-coo-team-roster",
+  "description": "COO team members who make top-level/global edits to the harness itself (build tools, coding tools, harness config). Separate from Staff who work on user projects.",
+  "cooTeam": [
+    {
+      "id": "coo-build-lead",
+      "name": "Build Lead",
+      "role": "build-engineer",
+      "description": "Owns all build tools and the build pipeline. Makes top-level edits to build configuration, scripts, and CI.",
+      "scope": "global-build",
+      "tools": ["read", "write", "edit", "bash", "grep", "glob", "skill"]
+    },
+    {
+      "id": "coo-tools-lead",
+      "name": "Tools Lead",
+      "role": "tooling-engineer",
+      "description": "Owns all coding tools and developer tooling. Makes top-level edits to tool configuration, adapters, and the harness itself.",
+      "scope": "global-tooling",
+      "tools": ["read", "write", "edit", "bash", "grep", "glob", "skill"]
+    },
+    {
+      "id": "coo-config-lead",
+      "name": "Config Lead",
+      "role": "config-engineer",
+      "description": "Owns harness configuration (budget, routing, permissions, skills). Makes top-level edits to config files.",
+      "scope": "global-config",
+      "tools": ["read", "write", "edit", "grep", "glob", "skill"]
+    }
+  ],
+  "deployment": {
+    "via": "agentTeams",
+    "subtaskVia": "subagents/prompt",
+    "trackVia": "goals",
+    "maxConcurrent": 3
+  }
+}

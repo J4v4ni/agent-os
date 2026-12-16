@@ -1,0 +1,52 @@
+{
+  "name": "default",
+  "description": "Default department owning the Manager / Staff split",
+  "manager": {
+    "mode": "plan",
+    "tools": [
+      "read",
+      "read_image",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "skill",
+      "ask_user_question",
+      "exit_plan_mode",
+      "get_goal",
+      "working_directory",
+      "list_agents",
+      "session_search",
+      "session_trace",
+      "session_event_read",
+      "session_event_search",
+      "session_event_trace",
+      "cordis_inspect_list",
+      "cordis_inspect_query"
+    ],
+    "promptSections": [
+      "agent-os:plan-read-only",
+      "agent-os:context-mode-routing",
+      "agent-os:repo-map",
+      "agent-os:wiki-index"
+    ]
+  },
+  "staff": {
+    "mode": "build",
+    "deployVia": "agentTeams",
+    "subtaskVia": "subagents/prompt",
+    "trackVia": "goals"
+  },
+  "budget": {
+    "configFile": "config/budget.json",
+    "logFile": "logs/model_calls.jsonl"
+  },
+  "context": {
+    "preCompactScript": "scripts/pre-compact.ps1",
+    "repoMapConfig": "config/repo-map.json",
+    "wikiDir": "wiki"
+  },
+  "secrets": {
+    "envFile": "%USERPROFILE%\\agent-os-secrets\\env"
+  }
+}

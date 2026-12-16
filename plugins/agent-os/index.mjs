@@ -11,8 +11,10 @@ import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { classifyBlock, formatBlockLine, formatBlockNote } from '../../core/block-report.mjs'
 import { checkBudget, computeCostUsd, recordModelCall } from '../../core/budget.mjs'
-import { attachHarnessLog, createHarnessLog, describeError } from '../../core/harness-log.mjs'
-import { hasRtk, wrapCommandWithRtk } from '../../core/rtk.mjs'
+import { createHarnessLog, attachHarnessLog, describeError } from '../../core/harness-log.mjs'
+import { createRepoMapCache } from '../../core/repo-map.mjs'
+import { capToolOutput, hasRtk, wrapCommandWithRtk } from '../../core/rtk.mjs'
+import { createWikiIndexCache } from '../../core/wiki.mjs'
 
 export const name = 'agent-os'
 export const inject = []
@@ -47,9 +49,27 @@ export const PLAN_MODE_TOOLS = Object.freeze([
 
 /** Model-facing reason for a denied Plan-mode call. */
 export const PLAN_MODE_DENIAL
-  = 'Plan mode is on, so this session runs the Manager, which may only read and research. '
-  + 'This tool is blocked by policy. Switch the session to Build mode (Staff) to make changes; '
-  + 'file edits are done in Build mode, never while planning.'
+  = 'Plan mode is on (read-only), so this session runs the Manager, which may only read and research. '
+  + 'This tool is blocked by policy and no files were modified. Switch the session to Build mode (Staff) '
+  + 'to make changes; do not claim or imply that any file was edited.'
+
+/** Hard system-prompt guard injected whenever Plan mode is active. */
+export const PLAN_MODE_PROMPT = [
+  '## Plan Mode Active (Read-Only Enforced)',
+  'Plan mode is ON. All file-writing, file-editing, shell, terminal, and execution tools have been removed and are blocked by the runtime.',
+  '- You CANNOT create, edit, delete, or modify any files, and you CANNOT run commands.',
+  '- NEVER claim, imply, or pretend that you edited, wrote, or updated any file or ran any command.',
+  '- Only read/research the codebase, ask clarifying questions, and output your plan.',
+].join('\n')
+
+/** Automatic routing guidance so models use graphify, mgrep, and context-mode without prompting. */
+export const CONTEXT_MODE_PROMPT = [
+  '## 3-Layer Context & Indexing Stack (Graphify + mgrep + context-mode)',
+  'Keep the context window lean by using the 3-layer stack automatically instead of blind grep/read loops:',
+  '- **Structure (`graphify`):** Check `graphify-out/graph.json` (when present) before broad `grep` exploration.',
+  '- **Semantic lookup (`mgrep`):** Use `mgrep` MCP search for natural-language code lookups instead of guessing with many `grep` calls.',
+  '- **Sandbox & FTS5 (`context-mode`):** Use `ctx_execute` / `ctx_batch_execute` for multi-file analysis and `ctx_index` / `ctx_search` / `ctx_fetch_and_index` for docs, logs, and web pages.',
+].join('\n')
 
 /**
  * Read whether a session is in Plan mode. The plan-mode service lives inside
@@ -97,19 +117,46 @@ export function apply(ctx, config = {}) {
   // 0. Harness log: everything this process reports is kept on disk, so a UI
   // notice that disappears is still readable in logs/harness.jsonl.
   const log = createHarnessLog({ repoRoot, file: config.logFile ?? 'logs/harness.jsonl' })
+  const repoMap = createRepoMapCache(repoRoot)
+  const wikiIndex = createWikiIndexCache()
   log.info('plugin-load', { repoRoot, node: process.version })
   const detachLog = attachHarnessLog(log)
   ctx.effect?.(() => detachLog, 'agent-os: harness stderr log')
 
-  // 1. Pre-compaction graph refresh (D-007)
+  // 1. Pre-compaction graph refresh (D-007) with confirmation on every run
   ctx.on?.('compaction/start', () => {
+    repoMap.invalidate()
     const script = resolve(repoRoot, 'scripts', 'pre-compact.ps1')
+    const started = Date.now()
+    log.info('graphify-start', { script, repoRoot })
     const child = spawn(
       'powershell.exe',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, repoRoot],
-      { stdio: 'ignore', detached: true },
+      { stdio: ['ignore', 'pipe', 'pipe'] },
     )
-    child.unref()
+    let out = ''
+    let err = ''
+    child.stdout?.on('data', (chunk) => { out += String(chunk) })
+    child.stderr?.on('data', (chunk) => { err += String(chunk) })
+    child.on('close', (code) => {
+      const durationMs = Date.now() - started
+      const summary = (out || err).trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' | ').slice(0, 300)
+      const status = code === 0 ? 'ok' : 'failed'
+      log.write(code === 0 ? 'info' : 'warn', 'graphify-confirmed', {
+        exitCode: code,
+        durationMs,
+        status,
+        summary,
+      })
+      try {
+        process.stderr.write(`[agent-os] graphify CONFIRMED (${status}, exit ${code}, ${durationMs}ms): ${summary || 'done'}\n`)
+      } catch {
+        // stderr may be gone during shutdown; the log line above stays.
+      }
+    })
+    child.on('error', (error) => {
+      log.error('graphify-failed', { error: describeError(error) })
+    })
     logger.info?.('triggered pre-compact.ps1 on compaction/start')
     log.info('compaction-start', { script })
   })
@@ -144,6 +191,27 @@ export function apply(ctx, config = {}) {
     logger.info?.(`plan mode tool policy armed (mode source: ${source})`)
     log.info('plan-policy-armed', { source })
 
+    // Per-session grep/glob search telemetry so token-heavy exploration is measurable.
+    const searchCounts = new Map()
+    const recordSearchMetric = (exec) => {
+      const name = String(exec?.name ?? '')
+      const isGrep = name === 'grep' || (name === 'bash' && /\b(rg|grep|findstr|Select-String)\b/i.test(String(exec?.arguments ?? '')))
+      const isGlob = name === 'glob'
+      if (!isGrep && !isGlob) return
+      const key = String(exec?.agent?.session ?? 'global')
+      const entry = searchCounts.get(key) ?? { grepCount: 0, globCount: 0 }
+      if (isGrep) entry.grepCount += 1
+      if (isGlob) entry.globCount += 1
+      searchCounts.set(key, entry)
+      log.info('grep-metric', {
+        session: exec?.agent?.session,
+        tool: name,
+        grepCount: entry.grepCount,
+        globCount: entry.globCount,
+        totalSearchCalls: entry.grepCount + entry.globCount,
+      })
+    }
+
     // Tool trace: records every call, its outcome and how long it took. This
     // runs first so a policy denial is recorded with its reason.
     const offTrace = toolCtx.on('tools/pre-execute', async (exec, next) => {
@@ -153,6 +221,7 @@ export function apply(ctx, config = {}) {
         callId: exec.callId ?? exec.id,
         session: exec.agent?.session,
       }
+      recordSearchMetric(exec)
       // Record the start too, so a tool that hangs or crashes the host leaves a trace.
       log.info('tool-start', fields)
       // A slow call says so in the log while it runs, so the user never has to
@@ -196,7 +265,32 @@ export function apply(ctx, config = {}) {
     // result, so the agent tells the user instead of retrying blind.
     const offBlock = toolCtx.on('tools/post-execute', async (exec, result, next) => {
       const decision = await next()
-      if (result?.isError !== true) return decision
+      if (result?.isError !== true) {
+        if (
+          decision?.kind === 'accept'
+          && decision.value === undefined
+          && !String(exec?.name ?? '').startsWith('ctx_')
+        ) {
+          const base = Array.isArray(decision.content)
+            ? decision.content
+            : Array.isArray(result?.content) ? result.content : null
+          if (base !== null) {
+            const text = base.filter((b) => b?.type === 'text').map((b) => String(b.text ?? '')).join('\n')
+            const capped = capToolOutput(text)
+            if (capped.truncated) {
+              log.info('tool-output-capped', { tool: exec?.name, originalLength: capped.originalLength })
+              return {
+                ...decision,
+                content: [{
+                  type: 'text',
+                  text: `${capped.text}\n[Hint: use ctx_execute or ctx_index + ctx_search to keep large outputs out of context.]`,
+                }],
+              }
+            }
+          }
+        }
+        return decision
+      }
       const report = classifyBlock({
         tool: exec?.name,
         message: result.error?.message,
@@ -224,26 +318,114 @@ export function apply(ctx, config = {}) {
       }
     })
     ctx.effect?.(() => off, 'agent-os: plan mode tool policy')
+
+    // Strip non-allowlisted tools from step resolution so models never even
+    // receive write/edit/bash tool schemas while Plan mode is active.
+    const toolsService = toolCtx.tools ?? toolCtx.get?.('tools')
+    if (typeof toolsService?.resolve === 'function') {
+      const originalResolve = toolsService.resolve.bind(toolsService)
+      toolsService.resolve = async (context) => {
+        const toolSet = await originalResolve(context)
+        if (!planModeActive(toolCtx, context?.agent)) return toolSet
+        return Object.freeze({
+          dispose: () => toolSet.dispose(),
+          view: (scope) => {
+            const inner = toolSet.view(scope)
+            if (!planModeActive(toolCtx, context?.agent)) return inner
+            const filtered = new Map()
+            for (const [toolName, definition] of inner) {
+              if (allowed.has(toolName)) filtered.set(toolName, definition)
+            }
+            return filtered
+          },
+        })
+      }
+      ctx.effect?.(() => () => {
+        toolsService.resolve = originalResolve
+      }, 'agent-os: plan mode tool visibility')
+      log.info('plan-tool-filter-armed', { allowed: PLAN_MODE_TOOLS.length })
+    }
+  })
+
+  // 2b. Inject an explicit read-only guard into the system prompt in Plan mode
+  // so no model hallucinates that it edited files.
+  ctx.inject?.(['systemPrompt'], (promptCtx) => {
+    const promptService = promptCtx.systemPrompt ?? promptCtx.get?.('systemPrompt')
+    if (typeof promptService?.section !== 'function') return
+    const order = typeof promptService.getSectionOrder === 'function'
+      ? promptService.getSectionOrder('PLAN_POLICY')
+      : 900
+    const disposePlan = promptService.section({
+      name: 'agent-os:plan-read-only',
+      order,
+      text: (context) => (planModeActive(promptCtx, context?.agent) ? PLAN_MODE_PROMPT : ''),
+    })
+    const disposeCtxMode = promptService.section({
+      name: 'agent-os:context-mode-routing',
+      order: order + 1,
+      text: () => CONTEXT_MODE_PROMPT,
+    })
+    const seenLargeRepos = new Set()
+    const disposeRepoMap = promptService.section({
+      name: 'agent-os:repo-map',
+      order: order + 2,
+      text: (context) => {
+        const target = context?.agent?.cwd ?? repoRoot
+        const result = repoMap.get(target)
+        if (!result.active) return ''
+        if (!seenLargeRepos.has(target)) {
+          seenLargeRepos.add(target)
+          log.info('repo-map-active', {
+            target,
+            reason: result.scale.reason,
+            fileCount: result.scale.fileCount,
+            isMonorepo: result.scale.isMonorepo,
+          })
+        }
+        return result.map
+      },
+    })
+    const disposeWikiIndex = promptService.section({
+      name: 'agent-os:wiki-index',
+      order: order + 3,
+      text: (context) => {
+        const target = context?.agent?.cwd ?? repoRoot
+        const result = wikiIndex.get(target)
+        return result.active ? result.prompt : ''
+      },
+    })
+    ctx.effect?.(() => () => {
+      disposePlan?.()
+      disposeCtxMode?.()
+      disposeRepoMap?.()
+      disposeWikiIndex?.()
+    }, 'agent-os: plan, context-mode, repo-map & wiki-index prompts')
   })
 
   // 3. Cap the output reservation of every model call. A model's catalog
   // maxTokens can be its whole output window (DeepSeek V4 asks 393,216), and
   // OpenRouter refuses a request whose prompt + max_tokens exceeds the account
-  // balance (402). A normal coding answer fits in the configured cap.
+  // balance (402). Use a tighter cap for OpenRouter while giving other
+  // providers 32k headroom for reasoning/thinking tokens.
   const maxOutputTokens = Number(config.maxOutputTokens ?? 0)
-  if (Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0) {
+  const openrouterCap = Number(config.openrouterMaxOutputTokens ?? 0)
+  if ((Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0) || (Number.isSafeInteger(openrouterCap) && openrouterCap > 0)) {
     ctx.on?.('agent/request', async (_request, next) => {
       const call = await next()
-      if (typeof call?.maxTokens === 'number' && call.maxTokens <= maxOutputTokens) return call
+      const cap = call?.provider === 'openrouter' && Number.isSafeInteger(openrouterCap) && openrouterCap > 0
+        ? openrouterCap
+        : maxOutputTokens
+      if (!Number.isSafeInteger(cap) || cap <= 0) return call
+      if (typeof call?.maxTokens === 'number' && call.maxTokens <= cap) return call
       log.info('output-cap', {
         provider: call.provider,
         model: call.model,
         from: call.maxTokens ?? null,
-        to: maxOutputTokens,
+        to: cap,
       })
-      return { ...call, maxTokens: maxOutputTokens }
+      return { ...call, maxTokens: cap }
     })
-    log.info('output-cap-armed', { maxOutputTokens })
+    log.info('output-cap-armed', { maxOutputTokens, openrouterCap })
   }
 
   // 4. Expose budget & rtk helpers on ctx for downstream hooks/commands

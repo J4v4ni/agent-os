@@ -177,3 +177,12 @@ test('the arguments of a call are found by its call id', () => {
   ok(toolArgsForCall(internal.state.items, 'call-none') === undefined, 'an unknown call has no arguments')
   ok(toolArgsForCall(internal.state.items, undefined) === undefined, 'a request without a call id has none')
 })
+
+test('host session/title event updates the open session title', () => {
+  reset()
+  internal.applyFollowFrame({
+    type: 'event',
+    event: event('session/title', 1, { title: 'Fix login bug in auth' }),
+  })
+  equal(internal.state.title, 'Fix login bug in auth', 'host LLM title is applied to state')
+})
